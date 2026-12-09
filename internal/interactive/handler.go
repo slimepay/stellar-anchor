@@ -7,18 +7,20 @@ package interactive
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/base64"
 	"errors"
 	"html/template"
 	"net/http"
-	"crypto/sha256"
-	"encoding/base64"
 	"strconv"
 	"strings"
+	"time"
 
 	"aidmedium/stellar-anchor/internal/auth"
 	"aidmedium/stellar-anchor/internal/customer"
 	"aidmedium/stellar-anchor/internal/payout"
+	"aidmedium/stellar-anchor/internal/quote"
 	"aidmedium/stellar-anchor/internal/sap"
 	"aidmedium/stellar-anchor/internal/withdrawal"
 
@@ -28,15 +30,22 @@ import (
 //go:embed templates/*.html
 var templateFS embed.FS
 
-var pages = template.Must(template.New("").Funcs(template.FuncMap{"naira": naira, "stamp": stamp, "short": short}).ParseFS(templateFS, "templates/*.html"))
+var pages = template.Must(template.New("").Funcs(template.FuncMap{"naira": naira, "stamp": stamp, "short": short, "until": until}).ParseFS(templateFS, "templates/*.html"))
 
 // receiveScript keeps "You Will Receive" in step with the amount. The CSP allows
 // only this script, by hash.
 const receiveScript = `(function(){var a=document.getElementById("amount"),o=document.getElementById("receive");if(!a||!o)return;var r=parseFloat(o.dataset.rate)||0;function u(){var v=parseFloat(a.value);o.value="₦"+(v>0?v*r:0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})}a.addEventListener("input",u);u()})();`
 
+// countdownScript shows the time left on a firm quote. The server refuses an
+// expired quote whatever the page shows.
+const countdownScript = `(function(){var e=document.getElementById("left"),b=document.getElementById("accept");if(!e)return;var t=parseInt(e.dataset.expires,10)*1000;function u(){var s=Math.max(0,Math.floor((t-Date.now())/1000));e.textContent=s>0?Math.floor(s/60)+":"+("0"+s%60).slice(-2):"Expired";if(s<=0&&b){b.textContent="Get a New Quote";return}setTimeout(u,1000)}u()})();`
+
 var csp = func() string {
-	sum := sha256.Sum256([]byte(receiveScript))
-	return "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'; form-action 'self'; base-uri 'none'"
+	hash := func(s string) string {
+		sum := sha256.Sum256([]byte(s))
+		return "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+	}
+	return "default-src 'none'; style-src 'unsafe-inline'; script-src " + hash(receiveScript) + " " + hash(countdownScript) + "; form-action 'self'; base-uri 'none'"
 }()
 
 type Platform interface {
@@ -57,19 +66,46 @@ type Banks interface {
 	Banks(ctx context.Context) ([]payout.Bank, error)
 }
 
+// Quoter prices and holds the firm quotes the page asks the user to accept.
+type Quoter interface {
+	Price(ctx context.Context, req quote.Request) (*quote.Quote, error)
+	Get(ctx context.Context, id string) (*quote.Quote, error)
+	Use(ctx context.Context, id, transactionID string) (*quote.Quote, error)
+	Rate(ctx context.Context, asset string) (string, error)
+}
+
+// QuotedStarter starts a withdrawal priced with an accepted quote.
+type QuotedStarter interface {
+	StartWith(ctx context.Context, tx *sap.Transaction, account, memo, amount string, opts withdrawal.Options) (*withdrawal.Withdrawal, error)
+}
+
 type Handler struct {
 	secret      string
 	platform    Platform
 	customers   Customers
 	withdrawals Withdrawals
 	banks       Banks
+	quotes      Quoter
+	starter     QuotedStarter
+	checkout    Checkout
+	// merchantPaysFee takes the checkout fee out of the merchant's payout.
+	merchantPaysFee bool
 }
 
 func NewHandler(secret string, platform Platform, customers Customers, withdrawals Withdrawals, banks Banks) *Handler {
 	return &Handler{secret: secret, platform: platform, customers: customers, withdrawals: withdrawals, banks: banks}
 }
 
-const stepIdentity = "identity"
+// EnableQuotes turns on the SEP-38 quote step: the user accepts a firm quote
+// before the withdrawal starts. Without it the page works as in Tranche 1.
+func (h *Handler) EnableQuotes(q Quoter, s QuotedStarter) {
+	h.quotes, h.starter = q, s
+}
+
+const (
+	stepIdentity = "identity"
+	stepAccept   = "accept"
+)
 
 type pageData struct {
 	TransactionID string
@@ -86,6 +122,13 @@ type pageData struct {
 	AssetName     string
 	Receive       string
 	Script        template.JS
+	// Quote step and checkout mode.
+	Quote       *quote.Quote
+	ExpiresUnix int64
+	Notice      string
+	FixedAmount bool
+	FeesLater   bool
+	Order       *OrderView
 }
 
 type resultData struct {
@@ -118,6 +161,7 @@ type session struct {
 	token   string
 	account string
 	memo    string
+	order   *OrderView
 }
 
 func (h *Handler) session(w http.ResponseWriter, r *http.Request, txID, token string) (*session, bool) {
@@ -142,6 +186,11 @@ func (h *Handler) session(w http.ResponseWriter, r *http.Request, txID, token st
 	}
 	account, memo := claims.Account()
 	return &session{claims: claims, tx: tx, token: token, account: account, memo: memo}, true
+}
+
+// walletQuote is the quote the wallet attached to the withdrawal, if any.
+func (s *session) walletQuote() string {
+	return s.tx.QuoteID
 }
 
 // amount is what the wallet asked for, used to pre-fill the withdrawal form.
@@ -170,13 +219,30 @@ func (h *Handler) show(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if h.checkout != nil && (q.Get("order") != "" || h.checkout.Bound(r.Context(), s.tx.ID)) {
+		h.showCheckout(w, r, s, q.Get("order"))
+		return
+	}
 	c := h.lookup(r, s)
+	// The KYC status view (3.2) comes with the quote step, so with SEP-38 off
+	// the page is exactly the Tranche 1 page.
+	statusView := h.quotes != nil
+	if statusView && c != nil && c.KYCPending {
+		h.result(w, http.StatusOK, resultData{Title: "Under review", Message: "We are still verifying your identity. Start the withdrawal again from your wallet once it is complete."})
+		return
+	}
 	if !c.IdentityVerified() {
-		h.identity(w, s, c, saved(c, identityForm), "", q.Get("step") == "details")
+		msg := ""
+		if statusView && c != nil && c.Status == customer.StatusRejected && q.Get("step") != "details" {
+			msg = rejectedMessage
+		}
+		h.identity(w, s, c, saved(c, identityForm), msg, q.Get("step") == "details")
 		return
 	}
 	h.withdraw(w, r, s, c, s.amount(), saved(c, bankForm), "")
 }
+
+const rejectedMessage = "We could not verify your identity. Check that your name and date of birth match your BVN or NIN record."
 
 func (h *Handler) submit(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
@@ -188,11 +254,18 @@ func (h *Handler) submit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if r.PostForm.Get("step") == stepIdentity {
-		h.submitIdentity(w, r, s)
+	if h.checkout != nil && h.checkout.Bound(r.Context(), s.tx.ID) {
+		h.submitCheckout(w, r, s)
 		return
 	}
-	h.submitWithdraw(w, r, s)
+	switch {
+	case r.PostForm.Get("step") == stepIdentity:
+		h.submitIdentity(w, r, s)
+	case r.PostForm.Get("step") == stepAccept && h.quotes != nil:
+		h.submitAccept(w, r, s)
+	default:
+		h.submitWithdraw(w, r, s)
+	}
 }
 
 func (h *Handler) submitIdentity(w http.ResponseWriter, r *http.Request, s *session) {
@@ -212,7 +285,7 @@ func (h *Handler) submitIdentity(w http.ResponseWriter, r *http.Request, s *sess
 	c := h.lookup(r, s)
 	switch {
 	case resp.Status == customer.StatusRejected:
-		h.identity(w, s, c, values, "We could not verify your identity. Check that your name and date of birth match your BVN or NIN record.", false)
+		h.identity(w, s, c, values, rejectedMessage, false)
 	case resp.Status == customer.StatusProcessing:
 		h.result(w, http.StatusOK, resultData{Title: "Verification in progress", Message: "We are still verifying your identity. Start the withdrawal again from your wallet once it is complete."})
 	case !c.IdentityVerified():
@@ -243,6 +316,11 @@ func (h *Handler) submitWithdraw(w http.ResponseWriter, r *http.Request, s *sess
 		return
 	case resp.Status != customer.StatusAccepted:
 		h.withdraw(w, r, s, c, amount, values, "Choose your bank and enter your account number.")
+		return
+	}
+
+	if h.quotes != nil {
+		h.offerQuote(w, r, s, c, amount, values, "")
 		return
 	}
 
@@ -284,19 +362,33 @@ func (h *Handler) withdraw(w http.ResponseWriter, r *http.Request, s *session, c
 		log.Error().Err(err).Msg("interactive: failed to load banks")
 	}
 	asset := withdrawal.TransactionAsset(s.tx)
+	rate := h.withdrawals.Rate(asset)
+	fixed := false
+	if h.quotes != nil {
+		if live, err := h.quotes.Rate(r.Context(), asset); err == nil {
+			rate = live
+		}
+		if id := s.walletQuote(); id != "" {
+			if q, err := h.quotes.Get(r.Context(), id); err == nil {
+				amount, fixed = q.SellAmount, true
+			}
+		}
+	}
 	h.render(w, "form.html", msg, pageData{
 		TransactionID: s.tx.ID,
 		Token:         s.token,
 		AssetCode:     assetCode(asset),
 		AssetName:     assetName(asset),
-		Rate:          h.withdrawals.Rate(asset),
+		Rate:          rate,
 		Amount:        amount,
-		Receive:       naira(receive(amount, h.withdrawals.Rate(asset))),
+		Receive:       naira(receive(amount, rate)),
 		Script:        template.JS(receiveScript),
 		Banks:         banks,
 		Values:        values,
 		Name:          strings.TrimSpace(c.Fields["first_name"] + " " + c.Fields["last_name"]),
 		Error:         msg,
+		FixedAmount:   fixed,
+		FeesLater:     h.quotes != nil,
 	})
 }
 
@@ -377,6 +469,11 @@ func receive(amount, rate string) string {
 		return "0"
 	}
 	return strconv.FormatFloat(a*r, 'f', 2, 64)
+}
+
+// until is the expiry shown before the countdown script takes over.
+func until(t time.Time) string {
+	return "until " + t.UTC().Format("15:04:05 UTC")
 }
 
 // naira formats a decimal string as ₦1,234.50.

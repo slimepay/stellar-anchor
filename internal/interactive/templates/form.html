@@ -40,7 +40,7 @@
         <div>
           <label class="fl" for="amount">Amount to Withdraw</label>
           <div class="fx">
-            <input id="amount" name="amount" type="number" step="any" min="0" inputmode="decimal" placeholder="0.00" value="{{.Amount}}" required>
+            <input id="amount" name="amount" type="number" step="any" min="0" inputmode="decimal" placeholder="0.00" value="{{.Amount}}" required{{if .FixedAmount}} readonly{{end}}>
             <span class="unit">{{.AssetCode}}</span>
           </div>
         </div>
@@ -51,6 +51,7 @@
             <input id="receive" type="text" value="{{.Receive}}" data-rate="{{.Rate}}" readonly tabindex="-1">
             <span class="unit">NGN</span>
           </div>
+          {{if .FeesLater}}<p class="note">Before fees. You see the exact amount and fee on the next step.</p>{{end}}
         </div>
 
         <div>
@@ -70,7 +71,7 @@
           </div>
         </div>
 
-        <button class="btn" type="submit">Withdraw</button>
+        <button class="btn" type="submit">{{if .FeesLater}}Get Quote{{else}}Withdraw{{end}}</button>
       </div>
     </div>
     <p class="fine">Stellar testnet. Identity checks and payouts are simulated.</p>

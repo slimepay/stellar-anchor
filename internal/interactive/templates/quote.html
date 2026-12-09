@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{template "style"}}
+<title>Review Your Quote | Slimepay</title>
+</head>
+<body>
+<main>
+  {{template "brand"}}
+
+  <form method="post" action="">
+    <input type="hidden" name="transaction_id" value="{{.TransactionID}}">
+    <input type="hidden" name="token" value="{{.Token}}">
+    <input type="hidden" name="step" value="accept">
+    <input type="hidden" name="quote_id" value="{{.Quote.ID}}">
+
+    <div class="deposit">
+      <div class="content">
+        {{with .Order}}
+        <div>
+          <h2>Pay {{.MerchantName}}</h2>
+          <p class="sub">Order {{.OrderID}}, {{naira .AmountNGN}}</p>
+        </div>
+        {{else}}
+        <div>
+          <h2>Review Your Quote</h2>
+          <p class="sub">This rate is fixed until the timer runs out.</p>
+        </div>
+        {{end}}
+
+        {{if .Notice}}<div class="warn"><p>{{.Notice}}</p></div>{{end}}
+        {{template "alert" .Error}}
+
+        <dl class="summary">
+          <div><dt>You Send</dt><dd>{{.Quote.SellAmount}} {{.AssetCode}}</dd></div>
+          <div><dt>Fee</dt><dd>{{.Quote.FeeTotal}} {{.AssetCode}}</dd></div>
+          <div><dt>Rate</dt><dd>{{naira .Quote.Rate}} per {{.AssetCode}}</dd></div>
+          <div><dt>{{if .Order}}Merchant Receives{{else}}You Receive{{end}}</dt><dd>{{naira .Quote.BuyAmount}}</dd></div>
+          <div><dt>Time Left</dt><dd id="left" data-expires="{{.ExpiresUnix}}">{{until .Quote.ExpiresAt}}</dd></div>
+        </dl>
+
+        <button class="btn" id="accept" type="submit">Accept</button>
+        <p class="note">After you accept, your wallet asks you to send exactly {{.Quote.SellAmount}} {{.AssetCode}}. If the payment arrives after the quote expires, it is held for review and not paid at this rate.</p>
+      </div>
+    </div>
+    <p class="fine">Stellar testnet. Identity checks and payouts are simulated.</p>
+  </form>
+</main>
+<script>{{.Script}}</script>
+</body>
+</html>
