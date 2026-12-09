@@ -44,8 +44,16 @@ type Withdrawal struct {
 	PayoutStatus  string
 	Reconcile     string
 	ReconcileNote string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	// QuoteID is the firm SEP-38 quote the withdrawal was priced with, if any.
+	QuoteID  string
+	FeeTotal string
+	FeeAsset string
+	// OrderID and MerchantID are set for a merchant checkout, where the naira
+	// goes to the merchant's verified payee instead of the signing account.
+	OrderID    string
+	MerchantID string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type Store interface {
@@ -72,6 +80,11 @@ type document struct {
 	PayoutStatus  string    `bson:"payout_status,omitempty"`
 	Reconcile     string    `bson:"reconcile,omitempty"`
 	ReconcileNote string    `bson:"reconcile_note,omitempty"`
+	QuoteID       string    `bson:"quote_id,omitempty"`
+	FeeTotal      string    `bson:"fee_total,omitempty"`
+	FeeAsset      string    `bson:"fee_asset,omitempty"`
+	OrderID       string    `bson:"order_id,omitempty"`
+	MerchantID    string    `bson:"merchant_id,omitempty"`
 	CreatedAt     time.Time `bson:"created_at"`
 	UpdatedAt     time.Time `bson:"updated_at"`
 }
@@ -168,6 +181,11 @@ func (s *MongoStore) findOne(ctx context.Context, filter bson.M) (*Withdrawal, e
 		PayoutStatus:  doc.PayoutStatus,
 		Reconcile:     doc.Reconcile,
 		ReconcileNote: doc.ReconcileNote,
+		QuoteID:       doc.QuoteID,
+		FeeTotal:      doc.FeeTotal,
+		FeeAsset:      doc.FeeAsset,
+		OrderID:       doc.OrderID,
+		MerchantID:    doc.MerchantID,
 		CreatedAt:     doc.CreatedAt,
 		UpdatedAt:     doc.UpdatedAt,
 	}, nil
@@ -199,6 +217,11 @@ func (s *MongoStore) toDoc(w *Withdrawal) (*document, error) {
 		PayoutStatus:  w.PayoutStatus,
 		Reconcile:     w.Reconcile,
 		ReconcileNote: w.ReconcileNote,
+		QuoteID:       w.QuoteID,
+		FeeTotal:      w.FeeTotal,
+		FeeAsset:      w.FeeAsset,
+		OrderID:       w.OrderID,
+		MerchantID:    w.MerchantID,
 		CreatedAt:     w.CreatedAt,
 		UpdatedAt:     w.UpdatedAt,
 	}, nil

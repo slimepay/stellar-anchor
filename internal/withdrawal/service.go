@@ -14,6 +14,7 @@ import (
 	"aidmedium/stellar-anchor/internal/customer"
 	"aidmedium/stellar-anchor/internal/money"
 	"aidmedium/stellar-anchor/internal/payout"
+	"aidmedium/stellar-anchor/internal/quote"
 	"aidmedium/stellar-anchor/internal/sap"
 )
 
@@ -59,7 +60,30 @@ type Quote struct {
 	Rate      string
 }
 
+// QuoteSource reads stored firm quotes, for the locked rate check at payout.
+type QuoteSource interface {
+	Get(ctx context.Context, id string) (*quote.Quote, error)
+}
+
+// Payee is where a checkout's naira goes: the merchant's verified payee,
+// never the account that signed in.
+type Payee struct {
+	CustomerID    string
+	BankCode      string
+	AccountNumber string
+	MerchantID    string
+	OrderID       string
+}
+
+// Options change how StartWith prices and routes a withdrawal. With none set
+// it does exactly what Start did in Tranche 1.
+type Options struct {
+	Quote *quote.Quote
+	Payee *Payee
+}
+
 type Service struct {
+	quotes    QuoteSource
 	store     Store
 	platform  Platform
 	customers Customers
@@ -126,10 +150,20 @@ func TransactionAsset(tx *sap.Transaction) string {
 	return ""
 }
 
+// SetQuotes gives the service the stored firm quotes, so withdrawals priced
+// with one are checked against it at payout.
+func (s *Service) SetQuotes(q QuoteSource) { s.quotes = q }
+
 // Start prices an incomplete withdrawal, records where the naira goes and asks
 // SAP to wait for the user's on-chain payment. It is safe to call again for a
 // transaction that was already started.
 func (s *Service) Start(ctx context.Context, tx *sap.Transaction, account, memo, amount string) (*Withdrawal, error) {
+	return s.StartWith(ctx, tx, account, memo, amount, Options{})
+}
+
+// StartWith is Start with a firm quote, a checkout payee or both. A quote
+// fixes the amounts and fee; a payee replaces the signing account's bank.
+func (s *Service) StartWith(ctx context.Context, tx *sap.Transaction, account, memo, amount string, opts Options) (*Withdrawal, error) {
 	if tx.Kind != sap.KindWithdrawal {
 		return nil, userErr("transaction is not a withdrawal")
 	}
@@ -140,19 +174,33 @@ func (s *Service) Start(ctx context.Context, tx *sap.Transaction, account, memo,
 	w, err := s.store.Get(ctx, tx.ID)
 	switch {
 	case errors.Is(err, ErrNotFound):
-		if w, err = s.create(ctx, tx, account, memo, amount); err != nil {
+		if w, err = s.create(ctx, tx, account, memo, amount, opts); err != nil {
 			return nil, err
 		}
 	case err != nil:
 		return nil, err
+	case opts.Quote != nil && w.QuoteID != opts.Quote.ID && w.StellarMemo == "":
+		// SAP never asked for the payment, so a newly accepted quote replaces
+		// the one that expired.
+		if err := applyQuote(w, tx, opts.Quote); err != nil {
+			return nil, err
+		}
+		w.UpdatedAt = s.now().UTC()
+		if err := s.store.Update(ctx, w); err != nil {
+			return nil, err
+		}
 	}
 
+	fee := &sap.FeeDetails{Total: "0", Asset: w.Asset}
+	if w.FeeTotal != "" {
+		fee = &sap.FeeDetails{Total: w.FeeTotal, Asset: w.FeeAsset}
+	}
 	res, err := s.platform.RequestOnchainFunds(ctx, sap.RequestOnchainFunds{
 		TransactionID:  tx.ID,
 		Message:        "waiting for your payment",
 		AmountIn:       &sap.Amount{Amount: w.AmountIn, Asset: w.Asset},
 		AmountOut:      &sap.Amount{Amount: w.AmountOut, Asset: AssetNGN},
-		FeeDetails:     &sap.FeeDetails{Total: "0", Asset: w.Asset},
+		FeeDetails:     fee,
 		AmountExpected: &sap.Amount{Amount: w.AmountIn},
 	})
 	if err != nil {
@@ -169,25 +217,38 @@ func (s *Service) Start(ctx context.Context, tx *sap.Transaction, account, memo,
 	return w, nil
 }
 
-func (s *Service) create(ctx context.Context, tx *sap.Transaction, account, memo, amount string) (*Withdrawal, error) {
-	c, err := s.customers.Lookup(ctx, account, memo)
-	if errors.Is(err, customer.ErrNotFound) {
-		return nil, ErrKYCIncomplete
+func (s *Service) create(ctx context.Context, tx *sap.Transaction, account, memo, amount string, opts Options) (*Withdrawal, error) {
+	customerID, bankCode, accountNumber := "", "", ""
+	if opts.Payee != nil {
+		customerID, bankCode, accountNumber = opts.Payee.CustomerID, opts.Payee.BankCode, opts.Payee.AccountNumber
+	} else {
+		c, err := s.customers.Lookup(ctx, account, memo)
+		if errors.Is(err, customer.ErrNotFound) {
+			return nil, ErrKYCIncomplete
+		}
+		if err != nil {
+			return nil, err
+		}
+		if c.Status != customer.StatusAccepted {
+			return nil, ErrKYCIncomplete
+		}
+		customerID, bankCode, accountNumber = c.ID, c.Fields["bank_number"], c.Fields["bank_account_number"]
 	}
-	if err != nil {
-		return nil, err
-	}
-	if c.Status != customer.StatusAccepted {
-		return nil, ErrKYCIncomplete
-	}
-	bankCode, accountNumber := c.Fields["bank_number"], c.Fields["bank_account_number"]
 	if bankCode == "" || accountNumber == "" {
 		return nil, userErr("add your bank account details first")
 	}
 
-	q, err := s.Quote(TransactionAsset(tx), amount)
-	if err != nil {
-		return nil, err
+	w := &Withdrawal{}
+	if opts.Quote != nil {
+		if err := applyQuote(w, tx, opts.Quote); err != nil {
+			return nil, err
+		}
+	} else {
+		q, err := s.Quote(TransactionAsset(tx), amount)
+		if err != nil {
+			return nil, err
+		}
+		w.Asset, w.AmountIn, w.AmountOut, w.Rate = q.Asset, q.AmountIn, q.AmountOut, q.Rate
 	}
 
 	name, err := s.core.ResolveAccount(ctx, bankCode, accountNumber)
@@ -200,21 +261,18 @@ func (s *Service) create(ctx context.Context, tx *sap.Transaction, account, memo
 	}
 
 	now := s.now().UTC()
-	w := &Withdrawal{
-		TransactionID: tx.ID,
-		Sep:           tx.Sep,
-		Account:       account,
-		Memo:          memo,
-		CustomerID:    c.ID,
-		Asset:         q.Asset,
-		AmountIn:      q.AmountIn,
-		AmountOut:     q.AmountOut,
-		Rate:          q.Rate,
-		BankCode:      bankCode,
-		AccountNumber: accountNumber,
-		AccountName:   name,
-		CreatedAt:     now,
-		UpdatedAt:     now,
+	w.TransactionID = tx.ID
+	w.Sep = tx.Sep
+	w.Account = account
+	w.Memo = memo
+	w.CustomerID = customerID
+	w.BankCode = bankCode
+	w.AccountNumber = accountNumber
+	w.AccountName = name
+	w.CreatedAt = now
+	w.UpdatedAt = now
+	if opts.Payee != nil {
+		w.MerchantID, w.OrderID = opts.Payee.MerchantID, opts.Payee.OrderID
 	}
 	if err := s.store.Create(ctx, w); errors.Is(err, ErrExists) {
 		return s.store.Get(ctx, tx.ID)
@@ -222,4 +280,18 @@ func (s *Service) create(ctx context.Context, tx *sap.Transaction, account, memo
 		return nil, err
 	}
 	return w, nil
+}
+
+// applyQuote prices w with a firm quote. The quote must be for the asset the
+// wallet is withdrawing, and for naira.
+func applyQuote(w *Withdrawal, tx *sap.Transaction, q *quote.Quote) error {
+	if asset := TransactionAsset(tx); asset != "" && asset != q.SellAsset {
+		return userErr("the quote is for a different asset")
+	}
+	if q.BuyAsset != AssetNGN {
+		return userErr("the quote is not for naira")
+	}
+	w.Asset, w.AmountIn, w.AmountOut, w.Rate = q.SellAsset, q.SellAmount, q.BuyAmount, q.Rate
+	w.QuoteID, w.FeeTotal, w.FeeAsset = q.ID, q.FeeTotal, q.FeeAsset
+	return nil
 }

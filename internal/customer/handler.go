@@ -27,7 +27,7 @@ func (h *Handler) Routes(r chi.Router) {
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	resp, err := h.svc.Get(r.Context(), Query{ID: q.Get("id"), Account: q.Get("account"), Memo: q.Get("memo")})
+	resp, err := h.svc.Get(r.Context(), Query{ID: q.Get("id"), Account: q.Get("account"), Memo: q.Get("memo"), Type: q.Get("type")})
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -53,6 +53,7 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request) {
 		ID:      fields["id"],
 		Account: fields["account"],
 		Memo:    fields["memo"],
+		Type:    fields["type"],
 		Fields:  fields,
 	})
 	if err != nil {

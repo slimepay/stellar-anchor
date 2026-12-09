@@ -19,6 +19,9 @@ type Customer struct {
 	ID      string
 	Account string
 	Memo    string
+	// Type is the SEP-12 customer type, set only for SEP-31 senders and
+	// receivers. Withdrawal customers have none.
+	Type    string
 	Status  string
 	Message string
 	// Fields holds the SEP-9 values the customer provided.
@@ -43,6 +46,7 @@ type document struct {
 	ID         string    `bson:"_id"`
 	Account    string    `bson:"account"`
 	Memo       string    `bson:"memo"`
+	Type       string    `bson:"type,omitempty"`
 	Status     string    `bson:"status"`
 	Message    string    `bson:"message,omitempty"`
 	KYCPending bool      `bson:"kyc_pending"`
@@ -61,6 +65,17 @@ type sealedData struct {
 type MongoStore struct {
 	coll *mongo.Collection
 	box  *secure.Box
+}
+
+// NewTypedMongoStore keeps SEP-31 senders and receivers in sep31_customers. A
+// partner registers many of them under one account, so they are found by id
+// and the account is not unique there.
+func NewTypedMongoStore(ctx context.Context, db *mongo.Database, box *secure.Box) (*MongoStore, error) {
+	coll := db.Collection("sep31_customers")
+	if _, err := coll.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "account", Value: 1}}}); err != nil {
+		return nil, err
+	}
+	return &MongoStore{coll: coll, box: box}, nil
 }
 
 func NewMongoStore(ctx context.Context, db *mongo.Database, box *secure.Box) (*MongoStore, error) {
@@ -104,6 +119,7 @@ func (s *MongoStore) findOne(ctx context.Context, filter bson.M) (*Customer, err
 		ID:         doc.ID,
 		Account:    doc.Account,
 		Memo:       doc.Memo,
+		Type:       doc.Type,
 		Status:     doc.Status,
 		Message:    doc.Message,
 		Fields:     data.Fields,
@@ -127,6 +143,7 @@ func (s *MongoStore) Save(ctx context.Context, c *Customer) error {
 		ID:         c.ID,
 		Account:    c.Account,
 		Memo:       c.Memo,
+		Type:       c.Type,
 		Status:     c.Status,
 		Message:    c.Message,
 		KYCPending: c.KYCPending,
