@@ -50,6 +50,9 @@ type Payout struct {
 	BankCode      string `json:"bank_code"`
 	AccountNumber string `json:"account_number"`
 	Error         string `json:"error,omitempty"`
+	// TransferAttempts and Updated are set only in List results.
+	TransferAttempts int    `json:"transfer_attempts,omitempty"`
+	Updated          string `json:"updated,omitempty"`
 }
 
 type Core interface {
@@ -103,6 +106,39 @@ func (c *Client) Pay(ctx context.Context, req Request) (*Payout, error) {
 func (c *Client) Get(ctx context.Context, transactionID string) (*Payout, error) {
 	var out Payout
 	if err := c.do(ctx, http.MethodGet, "/api/internal/anchor/payouts/"+url.PathEscape(transactionID), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// List returns up to 200 payouts updated at or after since, oldest first.
+// since is PocketBase's time format; empty means from the start.
+func (c *Client) List(ctx context.Context, since string) ([]Payout, error) {
+	var out struct {
+		Payouts []Payout `json:"payouts"`
+	}
+	path := "/api/internal/anchor/payouts"
+	if since != "" {
+		path += "?since=" + url.QueryEscape(since)
+	}
+	if err := c.do(ctx, http.MethodGet, path, nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Payouts, nil
+}
+
+// Rate is core's live USDT to NGN rate, with where it came from.
+type Rate struct {
+	Rate      string    `json:"rate"`
+	Source    string    `json:"source"`
+	FetchedAt time.Time `json:"fetched_at"`
+}
+
+// UsdtNgnRate reads core's USDT to NGN rate. Core reports the source so the
+// quote code can refuse a stale admin-set fallback.
+func (c *Client) UsdtNgnRate(ctx context.Context) (*Rate, error) {
+	var out Rate
+	if err := c.do(ctx, http.MethodGet, "/api/internal/anchor/rates/usdt-ngn", nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

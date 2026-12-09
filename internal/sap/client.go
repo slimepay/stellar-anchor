@@ -23,9 +23,23 @@ const (
 	StatusOnHold                   = "on_hold"
 	StatusCompleted                = "completed"
 	StatusError                    = "error"
+	StatusPendingSender            = "pending_sender"
+	StatusPendingReceiver          = "pending_receiver"
 
 	KindWithdrawal = "withdrawal"
+	KindReceive    = "receive"
 )
+
+// CustomerRef points at a SEP-12 customer by id.
+type CustomerRef struct {
+	ID string `json:"id,omitempty"`
+}
+
+// Customers are the sender and receiver of a SEP-31 transaction.
+type Customers struct {
+	Sender   *CustomerRef `json:"sender,omitempty"`
+	Receiver *CustomerRef `json:"receiver,omitempty"`
+}
 
 type Amount struct {
 	Amount string `json:"amount"`
@@ -78,6 +92,8 @@ type Transaction struct {
 	MemoType              string               `json:"memo_type,omitempty"`
 	Creator               *StellarID           `json:"creator,omitempty"`
 	Message               string               `json:"message,omitempty"`
+	QuoteID               string               `json:"quote_id,omitempty"`
+	Customers             *Customers           `json:"customers,omitempty"`
 }
 
 // UnmarshalJSON accepts sep as either a string or a number, since SAP versions
@@ -237,6 +253,11 @@ type RequestOnchainFunds struct {
 	AmountOut      *Amount     `json:"amount_out"`
 	FeeDetails     *FeeDetails `json:"fee_details"`
 	AmountExpected *Amount     `json:"amount_expected,omitempty"`
+	// DestinationAccount, Memo and MemoType are set for SEP-31, where the
+	// Business Server gives the sender the deposit details.
+	DestinationAccount string `json:"destination_account,omitempty"`
+	Memo               string `json:"memo,omitempty"`
+	MemoType           string `json:"memo_type,omitempty"`
 }
 
 // RequestOnchainFunds moves a withdrawal to pending_user_transfer_start. SAP

@@ -25,13 +25,21 @@ type Payment struct {
 	Asset  string
 	Amount string
 	Memo   string
+	// ClosedAt is the close time of the ledger holding the payment. It is zero
+	// when Horizon did not include the transaction.
+	ClosedAt time.Time
+	// Cursor is the paging token to resume a payment walk just after this payment.
+	Cursor string
 }
 
 type Transaction struct {
 	Hash       string
 	Successful bool
 	Memo       string
-	Payments   []Payment
+	// ClosedAt is the close time of the ledger that included the transaction,
+	// from Horizon's created_at.
+	ClosedAt time.Time
+	Payments []Payment
 }
 
 type Reader interface {
@@ -64,10 +72,12 @@ func (h *Horizon) Transaction(_ context.Context, hash string) (*Transaction, err
 	if err != nil {
 		return nil, err
 	}
-	out := &Transaction{Hash: tx.Hash, Successful: tx.Successful, Memo: tx.Memo}
+	out := &Transaction{Hash: tx.Hash, Successful: tx.Successful, Memo: tx.Memo, ClosedAt: tx.LedgerCloseTime.UTC()}
 	for _, op := range page.Embedded.Records {
 		if p, ok := op.(operations.Payment); ok {
-			out.Payments = append(out.Payments, toPayment(p, tx.Memo))
+			pay := toPayment(p, tx.Memo)
+			pay.ClosedAt = out.ClosedAt
+			out.Payments = append(out.Payments, pay)
 		}
 	}
 	return out, nil
@@ -93,10 +103,15 @@ func (h *Horizon) IncomingPayments(_ context.Context, account, cursor string, li
 			continue
 		}
 		memo := ""
+		var closedAt time.Time
 		if p.Transaction != nil {
 			memo = p.Transaction.Memo
+			closedAt = p.Transaction.LedgerCloseTime.UTC()
 		}
-		out = append(out, toPayment(p, memo))
+		pay := toPayment(p, memo)
+		pay.ClosedAt = closedAt
+		pay.Cursor = op.PagingToken()
+		out = append(out, pay)
 	}
 	return out, next, nil
 }

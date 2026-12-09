@@ -45,3 +45,24 @@ func Equal(a, b string) bool {
 	rb, errB := Parse(b)
 	return errA == nil && errB == nil && ra.Cmp(rb) == 0
 }
+
+// FormatUp renders r with exactly the given number of decimals, rounding up.
+func FormatUp(r *big.Rat, decimals int) string {
+	scale := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(decimals)), nil)
+	scaled := new(big.Int).Mul(r.Num(), scale)
+	q, rem := new(big.Int).QuoRem(scaled, r.Denom(), new(big.Int))
+	if rem.Sign() > 0 {
+		q.Add(q, big.NewInt(1))
+	}
+	return new(big.Rat).SetFrac(q, scale).FloatString(decimals)
+}
+
+// Round returns r rounded down (or up) to the given number of decimals.
+func Round(r *big.Rat, decimals int, up bool) *big.Rat {
+	s := Format(r, decimals)
+	if up {
+		s = FormatUp(r, decimals)
+	}
+	out, _ := new(big.Rat).SetString(s)
+	return out
+}

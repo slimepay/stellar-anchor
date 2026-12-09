@@ -38,3 +38,11 @@ func TestEqual(t *testing.T) {
 	assert.False(t, Equal("10", "10.0000001"))
 	assert.False(t, Equal("10", "bad"))
 }
+
+func TestFormatUp(t *testing.T) {
+	assert.Equal(t, "0.0000001", FormatUp(big.NewRat(1, 100000000), 7))
+	assert.Equal(t, "1.5000000", FormatUp(big.NewRat(3, 2), 7))
+	assert.Equal(t, "0.67", FormatUp(big.NewRat(2, 3), 2))
+	assert.Equal(t, "0.66", Format(big.NewRat(2, 3), 2))
+	assert.Equal(t, "0.67", Round(big.NewRat(2, 3), 2, true).FloatString(2))
+}
