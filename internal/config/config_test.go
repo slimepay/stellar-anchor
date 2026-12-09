@@ -127,3 +127,80 @@ func TestLoadListsMissing(t *testing.T) {
 	assert.Contains(t, err.Error(), "DATABASE_URL")
 	assert.Contains(t, err.Error(), "CORE_API_SECRET")
 }
+
+func TestTranche2OffByDefault(t *testing.T) {
+	validEnv(t)
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.False(t, cfg.SEP38Enabled)
+	assert.False(t, cfg.SEP31Enabled)
+	assert.False(t, cfg.CheckoutEnabled)
+	assert.False(t, cfg.WebhooksEnabled)
+	assert.False(t, cfg.RefundsEnabled)
+	assert.False(t, cfg.SEP10GuardEnabled)
+	assert.False(t, cfg.QuoteAllowConfiguredRate)
+	assert.Equal(t, "5m0s", cfg.QuoteTTL.String())
+	assert.Equal(t, "15m0s", cfg.QuoteMaxRateAge.String())
+	assert.Equal(t, "10m0s", cfg.UnmatchedGrace.String())
+	assert.Equal(t, 0, cfg.FeePercent.Sign())
+	assert.False(t, cfg.MonitoringEnabled)
+	assert.False(t, cfg.PayoutCheckEnabled)
+	assert.True(t, cfg.CheckoutMerchantPaysFee)
+	assert.Equal(t, "http://platform:8080", cfg.SEPServerURL)
+	assert.Empty(t, cfg.AdminAPISecret)
+}
+
+func TestTranche2Secrets(t *testing.T) {
+	validEnv(t)
+	t.Setenv("REFUNDS_ENABLED", "true")
+	t.Setenv("WEBHOOKS_ENABLED", "true")
+	t.Setenv("ADMIN_API_SECRET", strings.Repeat("a", 32))
+	t.Setenv("SEP10_JWT_SECRET", strings.Repeat("j", 32))
+	t.Setenv("CHECKOUT_FEE_PAYER", "shopper")
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, strings.Repeat("a", 32), cfg.AdminAPISecret)
+	assert.False(t, cfg.CheckoutMerchantPaysFee)
+}
+
+func TestTranche2Settings(t *testing.T) {
+	validEnv(t)
+	t.Setenv("SEP38_ENABLED", "true")
+	t.Setenv("FEE_PERCENT", "0.02")
+	t.Setenv("FEE_FIXED_USD", "0.30")
+	t.Setenv("QUOTE_ALLOW_CONFIGURED_RATE", "true")
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.True(t, cfg.SEP38Enabled)
+	assert.True(t, cfg.QuoteAllowConfiguredRate)
+	assert.Equal(t, "0.02", cfg.FeePercent.FloatString(2))
+	assert.Equal(t, "0.30", cfg.FeeFixedUSD.FloatString(2))
+}
+
+func TestTranche2Rejects(t *testing.T) {
+	cases := map[string]map[string]string{
+		"bad flag":                       {"SEP38_ENABLED": "maybe"},
+		"configured rate on mainnet":     {"STELLAR_NETWORK": "mainnet", "QUOTE_ALLOW_CONFIGURED_RATE": "true"},
+		"fee percent as a whole":         {"FEE_PERCENT": "2"},
+		"checkout without SEP-38":        {"CHECKOUT_ENABLED": "true", "CHECKOUT_ORDER_PUBLIC_KEY": "GDQERENWDDSQZS7R7WKHZI3BSOYMV3FSWR7TFUYFTKQ447PIX6NREOJM", "MERCHANT_API_SECRET": strings.Repeat("m", 32)},
+		"checkout without order key":     {"SEP38_ENABLED": "true", "CHECKOUT_ENABLED": "true", "MERCHANT_API_SECRET": strings.Repeat("m", 32)},
+		"refunds without admin secret":   {"REFUNDS_ENABLED": "true"},
+		"webhooks without SEP-10 secret": {"WEBHOOKS_ENABLED": "true"},
+		"short admin secret":             {"ADMIN_API_SECRET": "short"},
+		"admin reusing a secret":         {"ADMIN_API_SECRET": strings.Repeat("s", 32)},
+		"admin equal to SEP-10 secret":   {"ADMIN_API_SECRET": strings.Repeat("x", 32), "SEP10_JWT_SECRET": strings.Repeat("x", 32)},
+		"SEP-31 without SEP-38":          {"SEP31_ENABLED": "true"},
+		"unknown fee payer":              {"CHECKOUT_FEE_PAYER": "nobody"},
+		"checkout reusing a secret":      {"SEP38_ENABLED": "true", "CHECKOUT_ENABLED": "true", "CHECKOUT_ORDER_PUBLIC_KEY": "GDQERENWDDSQZS7R7WKHZI3BSOYMV3FSWR7TFUYFTKQ447PIX6NREOJM", "MERCHANT_API_SECRET": strings.Repeat("s", 32)},
+	}
+	for name, env := range cases {
+		t.Run(name, func(t *testing.T) {
+			validEnv(t)
+			for k, v := range env {
+				t.Setenv(k, v)
+			}
+			_, err := Load()
+			assert.Error(t, err)
+		})
+	}
+}
