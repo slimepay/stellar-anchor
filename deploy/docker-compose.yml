@@ -11,6 +11,9 @@ services:
       - "443:443"
     environment:
       WEB_AUTH_DOMAIN: ${WEB_AUTH_DOMAIN}
+      # business:8081 when SEP10_GUARD_ENABLED is on, so POST /auth passes the
+      # single-use guard before SAP.
+      AUTH_UPSTREAM: ${AUTH_UPSTREAM:-platform:8080}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -62,6 +65,9 @@ services:
       SEP10_ENABLED: "true"
       SEP10_HOME_DOMAINS: ${HOME_DOMAIN}
       SEP10_WEB_AUTH_DOMAIN: ${WEB_AUTH_DOMAIN}
+      # Challenges live 15 minutes (threat model 3.11). Set explicitly rather
+      # than relying on SAP's default.
+      SEP10_AUTH_TIMEOUT: "900"
 
       SEP12_ENABLED: "true"
 
@@ -74,8 +80,21 @@ services:
       SEP24_MORE_INFO_URL_BASE_URL: https://${WEB_AUTH_DOMAIN}/more-info
       SEP24_KYC_FIELDS_FORWARDING_ENABLED: "false"
 
-      SEP31_ENABLED: "false"
-      SEP38_ENABLED: "false"
+      # Tranche 2. SAP_SEP31_ENABLED and SAP_SEP38_ENABLED are the SAP side of
+      # the Business Server's SEP31_ENABLED and SEP38_ENABLED and must be turned
+      # on together with them. Both default to off, which is Tranche 1.
+      #
+      # SEP-38: SAP serves /sep38/* and asks the Business Server for prices
+      # through GET {CALLBACK_API_BASE_URL}/rate, authenticated with the same
+      # callback JWT as /customer. There is no separate rate integration to set:
+      # the callback base URL above already points at the Business Server.
+      SEP38_ENABLED: ${SAP_SEP38_ENABLED:-false}
+      SEP38_SEP10_ENFORCED: "true"
+      # SEP-31: the Business Server supplies the deposit account and memo in
+      # request_onchain_funds (finding C4), so SAP generates nothing itself.
+      SEP31_ENABLED: ${SAP_SEP31_ENABLED:-false}
+      SEP31_PAYMENT_TYPE: STRICT_SEND
+      SEP31_DEPOSIT_INFO_GENERATOR_TYPE: none
 
       ASSETS_TYPE: yaml
       ASSETS_VALUE: |
@@ -104,9 +123,18 @@ services:
                 methods:
                   - bank_account
             sep31:
-              enabled: false
+              enabled: ${SAP_SEP31_ENABLED:-false}
+              receive:
+                min_amount: 1
+                max_amount: 1000
+                methods:
+                  - bank_account
+              quotes_supported: true
+              quotes_required: false
             sep38:
-              enabled: false
+              enabled: ${SAP_SEP38_ENABLED:-false}
+              exchangeable_assets:
+                - iso4217:NGN
           - id: stellar:native
             distribution_account: ${DISTRIBUTION_ACCOUNT}
             significant_decimals: 7
@@ -131,15 +159,32 @@ services:
                 methods:
                   - bank_account
             sep31:
-              enabled: false
+              enabled: ${SAP_SEP31_ENABLED:-false}
+              receive:
+                min_amount: 1
+                max_amount: 10000
+                methods:
+                  - bank_account
+              quotes_supported: true
+              quotes_required: false
             sep38:
-              enabled: false
+              enabled: ${SAP_SEP38_ENABLED:-false}
+              exchangeable_assets:
+                - iso4217:NGN
           - id: iso4217:NGN
             significant_decimals: 2
             sep31:
               enabled: false
             sep38:
-              enabled: false
+              enabled: ${SAP_SEP38_ENABLED:-false}
+              exchangeable_assets:
+                - stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
+                - stellar:native
+              country_codes:
+                - NG
+              buy_delivery_methods:
+                - name: bank_account
+                  description: Naira paid to a Nigerian bank account
 
   db:
     image: postgres:15.2-alpine
@@ -178,6 +223,19 @@ services:
       NGN_PER_USDC: ${NGN_PER_USDC}
       NGN_PER_XLM: ${NGN_PER_XLM}
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      # Tranche 2 capabilities. Each is off unless set to true.
+      SEP38_ENABLED: ${SAP_SEP38_ENABLED:-false}
+      SEP31_ENABLED: ${SAP_SEP31_ENABLED:-false}
+      CHECKOUT_ENABLED: ${CHECKOUT_ENABLED:-false}
+      WEBHOOKS_ENABLED: ${WEBHOOKS_ENABLED:-false}
+      REFUNDS_ENABLED: ${REFUNDS_ENABLED:-false}
+      SEP10_GUARD_ENABLED: ${SEP10_GUARD_ENABLED:-false}
+      MONITORING_ENABLED: ${MONITORING_ENABLED:-false}
+      PAYOUT_CHECK_ENABLED: ${PAYOUT_CHECK_ENABLED:-false}
+      SEP_SERVER_URL: http://platform:8080
+      CHECKOUT_ORDER_PUBLIC_KEY: ${CHECKOUT_ORDER_PUBLIC_KEY:-}
+      MERCHANT_API_SECRET: ${MERCHANT_API_SECRET:-}
+      ADMIN_API_SECRET: ${ADMIN_API_SECRET:-}
 
   mongo:
     image: mongo:7.0

@@ -4,14 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/big"
 	"time"
 
 	"aidmedium/stellar-anchor/internal/alert"
 	"aidmedium/stellar-anchor/internal/audit"
 	"aidmedium/stellar-anchor/internal/chain"
+	"aidmedium/stellar-anchor/internal/funds"
 	"aidmedium/stellar-anchor/internal/money"
 	"aidmedium/stellar-anchor/internal/payout"
+	"aidmedium/stellar-anchor/internal/quote"
 	"aidmedium/stellar-anchor/internal/sap"
 
 	"github.com/rs/zerolog/log"
@@ -99,9 +100,16 @@ func (p *Processor) payOut(ctx context.Context, tx *sap.Transaction) error {
 		return err
 	}
 
-	if problem, err := p.checkFunds(ctx, tx, w); err != nil {
+	problem, closedAt, err := p.checkFundsAt(ctx, tx, w)
+	if err != nil {
 		return err
-	} else if problem != "" {
+	}
+	if problem == "" && w.QuoteID != "" {
+		if problem, err = p.checkQuoteExpiry(ctx, w, closedAt); err != nil {
+			return err
+		}
+	}
+	if problem != "" {
 		return p.hold(ctx, tx.ID, w, problem)
 	}
 
@@ -181,47 +189,68 @@ func (p *Processor) checkPayout(ctx context.Context, tx *sap.Transaction) error 
 // checkFunds compares the payment SAP matched with what was asked for and with
 // the ledger. It returns a description of the first problem found.
 func (p *Processor) checkFunds(ctx context.Context, tx *sap.Transaction, w *Withdrawal) (string, error) {
-	if tx.AmountIn == nil || !money.Equal(tx.AmountIn.Amount, w.AmountIn) || tx.AmountIn.Asset != w.Asset {
-		return "amount_in in SAP does not match the requested amount", nil
-	}
-	if len(tx.StellarTransactions) == 0 {
-		return "SAP reports no Stellar payment", nil
-	}
+	problem, _, err := p.checkFundsAt(ctx, tx, w)
+	return problem, err
+}
 
-	received := new(big.Rat)
-	for _, st := range tx.StellarTransactions {
-		onLedger, err := p.chain.Transaction(ctx, st.ID)
-		if errors.Is(err, chain.ErrNotFound) {
-			return "Stellar transaction " + st.ID + " is not on the ledger", nil
-		}
-		if err != nil {
-			return "", err
-		}
-		if !onLedger.Successful {
-			return "Stellar transaction " + st.ID + " failed", nil
-		}
-		if w.StellarMemo != "" && onLedger.Memo != w.StellarMemo {
-			return "Stellar transaction " + st.ID + " has the wrong memo", nil
-		}
-		for _, pay := range onLedger.Payments {
-			if pay.To != p.distribution || pay.Asset != w.Asset {
-				continue
-			}
-			amt, err := money.Parse(pay.Amount)
-			if err != nil {
-				return "", err
-			}
-			received.Add(received, amt)
+// checkFundsAt is checkFunds that also returns when the payment closed on the
+// ledger. A withdrawal priced with a quote must also match that quote.
+func (p *Processor) checkFundsAt(ctx context.Context, tx *sap.Transaction, w *Withdrawal) (string, time.Time, error) {
+	if w.QuoteID != "" {
+		if problem, err := p.checkQuoteAmounts(ctx, w); err != nil || problem != "" {
+			return problem, time.Time{}, err
 		}
 	}
-	expected, err := money.Parse(w.AmountIn)
+	res, err := p.fundsChecker().Check(ctx, tx, funds.Expected{Asset: w.Asset, Amount: w.AmountIn, Memo: w.StellarMemo})
+	return res.Problem, res.ClosedAt, err
+}
+
+// checkQuoteAmounts confirms the withdrawal still carries its quote's amounts,
+// so the naira paid is the naira quoted.
+func (p *Processor) checkQuoteAmounts(ctx context.Context, w *Withdrawal) (string, error) {
+	q, err := p.quote(ctx, w)
+	if errors.Is(err, quote.ErrNotFound) {
+		return "quote " + w.QuoteID + " not found", nil
+	}
 	if err != nil {
 		return "", err
 	}
-	if received.Cmp(expected) != 0 {
-		return fmt.Sprintf("received %s on the ledger, expected %s", received.FloatString(assetDecimals), w.AmountIn), nil
+	switch {
+	case q.SellAsset != w.Asset || !money.Equal(q.SellAmount, w.AmountIn):
+		return fmt.Sprintf("amount %s %s does not match the quoted %s %s", w.AmountIn, w.Asset, q.SellAmount, q.SellAsset), nil
+	case !money.Equal(q.BuyAmount, w.AmountOut):
+		return fmt.Sprintf("naira amount %s does not match the quoted %s", w.AmountOut, q.BuyAmount), nil
+	case q.TransactionID != "" && q.TransactionID != w.TransactionID:
+		return "quote " + q.ID + " belongs to another transaction", nil
 	}
 	return "", nil
+}
+
+// checkQuoteExpiry holds a payment that reached the ledger after its quote
+// expired. It is never paid at the old rate.
+func (p *Processor) checkQuoteExpiry(ctx context.Context, w *Withdrawal, closedAt time.Time) (string, error) {
+	q, err := p.quote(ctx, w)
+	if err != nil {
+		return "", err
+	}
+	if closedAt.IsZero() {
+		return "the payment's ledger close time is unknown, so the quote expiry cannot be checked", nil
+	}
+	if !closedAt.Before(q.ExpiresAt) {
+		return fmt.Sprintf("payment closed at %s, after quote %s expired at %s", closedAt.Format(time.RFC3339), q.ID, q.ExpiresAt.Format(time.RFC3339)), nil
+	}
+	return "", nil
+}
+
+func (p *Processor) quote(ctx context.Context, w *Withdrawal) (*quote.Quote, error) {
+	if p.svc.quotes == nil {
+		return nil, errors.New("withdrawal has a quote but no quote store is configured")
+	}
+	return p.svc.quotes.Get(ctx, w.QuoteID)
+}
+
+func (p *Processor) fundsChecker() funds.Checker {
+	return funds.Checker{Chain: p.chain, Distribution: p.distribution}
 }
 
 func (p *Processor) complete(ctx context.Context, txID string, w *Withdrawal) error {

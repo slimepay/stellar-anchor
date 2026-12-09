@@ -94,3 +94,20 @@ func TestCurrenciesAreTestAssets(t *testing.T) {
 		assert.Equal(t, "test", c.Status)
 	}
 }
+
+func TestTranche2ServersOnlyWhenOn(t *testing.T) {
+	off := toml.Render(testConfig())
+	assert.NotContains(t, off, "ANCHOR_QUOTE_SERVER", "with SEP-38 off the toml is the Tranche 1 toml")
+	assert.NotContains(t, off, "DIRECT_PAYMENT_SERVER")
+
+	cfg := testConfig()
+	cfg.SEP38Enabled, cfg.SEP31Enabled = true, true
+	var p struct {
+		Quote  string `toml:"ANCHOR_QUOTE_SERVER"`
+		Direct string `toml:"DIRECT_PAYMENT_SERVER"`
+	}
+	_, err := burnttoml.Decode(toml.Render(cfg), &p)
+	require.NoError(t, err)
+	assert.Equal(t, "https://anchor.example.com/sep38", p.Quote)
+	assert.Equal(t, "https://anchor.example.com/sep31", p.Direct)
+}

@@ -73,6 +73,7 @@ func invalid(format string, args ...any) error {
 }
 
 type Service struct {
+	typed Store
 	store Store
 	kyc   kyc.Verifier
 	audit audit.Logger
@@ -87,6 +88,7 @@ type Query struct {
 	ID      string
 	Account string
 	Memo    string
+	Type    string
 }
 
 type Response struct {
@@ -98,6 +100,9 @@ type Response struct {
 }
 
 func (s *Service) Get(ctx context.Context, q Query) (*Response, error) {
+	if Typed(q.Type) {
+		return s.getTyped(ctx, q, q.Type)
+	}
 	c, err := s.find(ctx, q)
 	if errors.Is(err, ErrNotFound) && q.ID == "" {
 		return &Response{Status: StatusNeedsInfo, Fields: missingFields(nil)}, nil
@@ -123,10 +128,14 @@ type PutRequest struct {
 	ID      string
 	Account string
 	Memo    string
+	Type    string
 	Fields  map[string]string
 }
 
 func (s *Service) Put(ctx context.Context, req PutRequest) (*Response, error) {
+	if Typed(req.Type) {
+		return s.putTyped(ctx, req, req.Type)
+	}
 	if err := validate(req.Fields); err != nil {
 		return nil, err
 	}
@@ -169,6 +178,12 @@ func (s *Service) Put(ctx context.Context, req PutRequest) (*Response, error) {
 }
 
 func (s *Service) Delete(ctx context.Context, id string) error {
+	if found, err := s.deleteTyped(ctx, id); found || err != nil {
+		if err == nil {
+			s.audit.Record(ctx, audit.Entry{Action: "customer.deleted", CustomerID: id})
+		}
+		return err
+	}
 	if err := s.store.Delete(ctx, id); err != nil {
 		return err
 	}

@@ -71,7 +71,10 @@ func main() {
 		verifier = kyc.NewDojah(cfg.DojahBaseURL, cfg.DojahAppID, cfg.DojahSecretKey)
 	}
 	customers := customer.NewService(customerStore, verifier, auditLog)
-	withdrawals := withdrawal.NewService(withdrawalStore, platform, customers, core, auditLog,
+	d := deps{cfg: cfg, db: mongoDB, box: box, audit: auditLog, alerts: alerts, sapClient: platform, core: core,
+		horizon: horizon, customerStore: customerStore, customers: customers, withdrawalStore: withdrawalStore}
+	t2 := buildTranche2(ctx, d)
+	withdrawals := withdrawal.NewService(withdrawalStore, t2.platform(platform), customers, core, auditLog,
 		cfg.Network, "stellar:USDC:"+cfg.USDCIssuer, cfg.NGNPerUSDC, cfg.NGNPerXLM)
 	processor := withdrawal.NewProcessor(withdrawals, horizon, alerts, cfg.DistributionAccount)
 	reconciler := withdrawal.NewReconciler(processor, withdrawal.NewMongoCursorStore(mongoDB))
@@ -85,7 +88,9 @@ func main() {
 		_, _ = w.Write([]byte("ok"))
 	})
 	r.Get("/.well-known/stellar.toml", toml.Handler(cfg))
-	r.Handle("/sep24/interactive", interactive.NewHandler(cfg.InteractiveJWTSecret, platform, customers, withdrawals, core))
+	page := interactive.NewHandler(cfg.InteractiveJWTSecret, platform, customers, withdrawals, core)
+	t2.hook(ctx, d, withdrawals, reconciler, page)
+	r.Handle("/sep24/interactive", page)
 	explorer := "https://stellar.expert/explorer/testnet"
 	if cfg.Network == config.Mainnet {
 		explorer = "https://stellar.expert/explorer/public"
@@ -99,9 +104,11 @@ func main() {
 		r.Use(auth.RequireCallbackAuth(cfg.CallbackAPISecret))
 		customer.NewHandler(customers).Routes(r)
 	})
+	t2.routes(r, d)
 
 	go processor.Run(ctx, cfg.PollInterval)
 	go reconciler.Run(ctx, cfg.ReconcileInterval)
+	t2.start(ctx)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -123,6 +130,14 @@ func main() {
 		Str("home_domain", cfg.HomeDomain).
 		Str("web_auth_domain", cfg.WebAuthDomain).
 		Str("distribution_account", cfg.DistributionAccount).
+		Bool("sep38", cfg.SEP38Enabled).
+		Bool("sep31", cfg.SEP31Enabled).
+		Bool("checkout", cfg.CheckoutEnabled).
+		Bool("webhooks", cfg.WebhooksEnabled).
+		Bool("refunds", cfg.RefundsEnabled).
+		Bool("sep10_guard", cfg.SEP10GuardEnabled).
+		Bool("monitoring", cfg.MonitoringEnabled).
+		Bool("payout_check", cfg.PayoutCheckEnabled).
 		Msg("business server ready")
 
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

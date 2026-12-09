@@ -9,6 +9,22 @@
 	handle /healthz {
 		reverse_proxy business:8081
 	}
+	# Tranche 2. Each route answers 404 unless its flag is on in the Business Server.
+	# Partners register webhooks with a SEP-10 token; core calls the merchant and
+	# admin APIs with tokens signed by MERCHANT_API_SECRET and ADMIN_API_SECRET.
+	handle /partner/* {
+		reverse_proxy business:8081
+	}
+	handle /merchants/* {
+		reverse_proxy business:8081
+	}
+	handle /admin/* {
+		reverse_proxy business:8081
+	}
+	# SEP-10 goes to SAP unless SEP10_GUARD_ENABLED, when AUTH_UPSTREAM is set to business:8081.
+	handle /auth {
+		reverse_proxy {$AUTH_UPSTREAM:platform:8080}
+	}
 	handle {
 		reverse_proxy platform:8080
 	}

@@ -34,7 +34,7 @@ WEB_AUTH_ENDPOINT="%s/auth"
 TRANSFER_SERVER="%s/sep6"
 TRANSFER_SERVER_SEP0024="%s/sep24"
 KYC_SERVER="%s/sep12"
-
+%s
 [DOCUMENTATION]
 ORG_NAME="Slimepay"
 ORG_URL="https://%s"
@@ -64,9 +64,24 @@ desc="Stellar Lumens. Withdraw to a Nigerian bank account in naira."
 		cfg.DistributionAccount,
 		cfg.SigningKey,
 		sep, sep, sep, sep,
+		tranche2Servers(cfg, sep),
 		cfg.HomeDomain,
 		cfg.USDCIssuer,
 		status,
 		status,
 	)
+}
+
+// tranche2Servers lists the SEP-38 and SEP-31 servers when they are on. The
+// toml comes from here, not from SAP, so SAP cannot add them itself (C2). With
+// both off the toml is exactly the Tranche 1 toml.
+func tranche2Servers(cfg *config.Config, sep string) string {
+	out := ""
+	if cfg.SEP38Enabled {
+		out += fmt.Sprintf("ANCHOR_QUOTE_SERVER=%q\n", sep+"/sep38")
+	}
+	if cfg.SEP31Enabled {
+		out += fmt.Sprintf("DIRECT_PAYMENT_SERVER=%q\n", sep+"/sep31")
+	}
+	return out
 }

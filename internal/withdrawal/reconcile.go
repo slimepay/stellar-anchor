@@ -32,11 +32,37 @@ type CursorStore interface {
 type Reconciler struct {
 	proc    *Processor
 	cursors CursorStore
+	memos   []MemoSource
+	grace   time.Duration
+	review  Review
+	now     func() time.Time
+}
+
+// MemoSource is another record of payment memos, such as SEP-31's.
+type MemoSource interface {
+	KnowsMemo(ctx context.Context, memo string) (bool, error)
+}
+
+// Review is where unmatched payments go for a person to look at. Handled
+// reports a payment already dealt with, such as one refunded.
+type Review interface {
+	Unmatched(ctx context.Context, p chain.Payment, reason string) error
+	Handled(ctx context.Context, txHash string) (bool, error)
 }
 
 func NewReconciler(proc *Processor, cursors CursorStore) *Reconciler {
-	return &Reconciler{proc: proc, cursors: cursors}
+	return &Reconciler{proc: proc, cursors: cursors, now: time.Now}
 }
+
+// AddMemoSource makes payments with memos from src count as matched.
+func (r *Reconciler) AddMemoSource(src MemoSource) { r.memos = append(r.memos, src) }
+
+// SetGrace makes the reconciler wait before calling a payment with an unknown
+// memo unmatched, in case its transaction has not been recorded yet.
+func (r *Reconciler) SetGrace(d time.Duration) { r.grace = d }
+
+// SetReview sends unmatched payments to review and skips handled ones.
+func (r *Reconciler) SetReview(rv Review) { r.review = rv }
 
 func (r *Reconciler) Run(ctx context.Context, every time.Duration) {
 	t := time.NewTicker(every)
@@ -143,7 +169,8 @@ func (r *Reconciler) compare(ctx context.Context, tx *sap.Transaction, w *Withdr
 }
 
 // checkIncoming walks new payments to the distribution account and alerts on
-// any whose memo does not belong to a withdrawal.
+// any whose memo no transaction explains. A payment inside the grace period
+// stops the walk just before it, so the next run looks at it again.
 func (r *Reconciler) checkIncoming(ctx context.Context) error {
 	cursor, err := r.cursors.Cursor(ctx)
 	if err != nil {
@@ -154,18 +181,20 @@ func (r *Reconciler) checkIncoming(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		done := cursor
 		for _, p := range payments {
-			if p.From == r.proc.distribution {
-				continue
-			}
-			if p.Memo == "" {
-				r.unmatched(ctx, p, "payment has no memo")
-				continue
-			}
-			if _, err := r.proc.svc.store.FindByStellarMemo(ctx, p.Memo); errors.Is(err, ErrNotFound) {
-				r.unmatched(ctx, p, "no withdrawal has memo "+p.Memo)
-			} else if err != nil {
+			wait, err := r.checkPayment(ctx, p)
+			if err != nil {
 				return err
+			}
+			if wait {
+				if done != cursor {
+					return r.cursors.SetCursor(ctx, done)
+				}
+				return nil
+			}
+			if p.Cursor != "" {
+				done = p.Cursor
 			}
 		}
 		if next == cursor {
@@ -179,10 +208,57 @@ func (r *Reconciler) checkIncoming(ctx context.Context) error {
 	return nil
 }
 
-func (r *Reconciler) unmatched(ctx context.Context, p chain.Payment, why string) {
+// checkPayment reports a payment no transaction explains. It returns wait for
+// a payment with an unknown memo that is still inside the grace period.
+func (r *Reconciler) checkPayment(ctx context.Context, p chain.Payment) (wait bool, err error) {
+	if p.From == r.proc.distribution {
+		return false, nil
+	}
+	if r.review != nil {
+		if handled, err := r.review.Handled(ctx, p.TxHash); err != nil {
+			return false, err
+		} else if handled {
+			return false, nil
+		}
+	}
+	if p.Memo == "" {
+		return false, r.unmatched(ctx, p, "payment has no memo")
+	}
+	known, err := r.KnowsMemo(ctx, p.Memo)
+	if err != nil || known {
+		return false, err
+	}
+	if r.grace > 0 && !p.ClosedAt.IsZero() && r.now().Sub(p.ClosedAt) < r.grace {
+		return true, nil
+	}
+	return false, r.unmatched(ctx, p, "no transaction has memo "+p.Memo)
+}
+
+// KnowsMemo reports whether any withdrawal or memo source has the memo.
+func (r *Reconciler) KnowsMemo(ctx context.Context, memo string) (bool, error) {
+	if _, err := r.proc.svc.store.FindByStellarMemo(ctx, memo); err == nil {
+		return true, nil
+	} else if !errors.Is(err, ErrNotFound) {
+		return false, err
+	}
+	for _, src := range r.memos {
+		if known, err := src.KnowsMemo(ctx, memo); err != nil || known {
+			return known, err
+		}
+	}
+	return false, nil
+}
+
+func (r *Reconciler) unmatched(ctx context.Context, p chain.Payment, why string) error {
+	if r.review != nil {
+		if err := r.review.Unmatched(ctx, p, why); err != nil {
+			return err
+		}
+	}
 	r.proc.alerts.Alert(ctx, "unmatched payment", fmt.Sprintf("%s %s from %s in tx %s: %s", p.Amount, p.Asset, p.From, p.TxHash, why))
 	r.proc.svc.audit.Record(ctx, audit.Entry{Action: "payment.unmatched",
 		Detail: map[string]string{"tx_hash": p.TxHash, "amount": p.Amount, "asset": p.Asset, "reason": why}})
+	return nil
 }
 
 type MongoCursorStore struct {

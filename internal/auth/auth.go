@@ -4,6 +4,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -18,6 +19,7 @@ const (
 	AudSep24Interactive = "sep24_interactive"
 	AudSep6MoreInfo     = "sep6_more_info"
 	AudSep24MoreInfo    = "sep24_more_info"
+	AudMerchantAPI      = "merchant_api"
 )
 
 // PlatformToken signs a short lived token for calls to the SAP Platform API.
@@ -40,6 +42,25 @@ func RequireCallbackAuth(secret string) func(http.Handler) http.Handler {
 				return
 			}
 			if _, err := parse(token, secret, AudCallbackAPI, &jwt.RegisteredClaims{}); err != nil {
+				writeForbidden(w)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// RequireMerchantAuth rejects requests that do not carry a valid token from
+// core for the merchant payee API. It uses its own secret, never the SAP one.
+func RequireMerchantAuth(secret string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if !ok || token == "" {
+				writeForbidden(w)
+				return
+			}
+			if _, err := parse(token, secret, AudMerchantAPI, &jwt.RegisteredClaims{}); err != nil {
 				writeForbidden(w)
 				return
 			}
@@ -107,6 +128,31 @@ func ParseMoreInfo(token, transactionID string, s MoreInfoSecrets) (string, erro
 	return "", errors.New("invalid more info token")
 }
 
+// ParseSep10 verifies a SEP-10 token issued by SAP and returns the Stellar
+// account it was issued to. SAP signs these with its sep10 jwt_secret, so the
+// Business Server needs that secret to check them. A token for a memo or a
+// muxed sub-account is refused: partners register as a plain account.
+func ParseSep10(token, secret string) (string, error) {
+	if token == "" || secret == "" {
+		return "", errors.New("no SEP-10 token")
+	}
+	claims := &jwt.RegisteredClaims{}
+	_, err := jwt.ParseWithClaims(token, claims, func(*jwt.Token) (any, error) {
+		return []byte(secret), nil
+	},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithExpirationRequired(),
+		jwt.WithLeeway(5*time.Second),
+	)
+	if err != nil {
+		return "", err
+	}
+	if claims.Subject == "" || strings.Contains(claims.Subject, ":") || !strings.HasPrefix(claims.Subject, "G") {
+		return "", errors.New("SEP-10 token is not for a plain Stellar account")
+	}
+	return claims.Subject, nil
+}
+
 func parse(token, secret, audience string, claims jwt.Claims) (*jwt.Token, error) {
 	return jwt.ParseWithClaims(token, claims, func(*jwt.Token) (any, error) {
 		return []byte(secret), nil
@@ -122,4 +168,34 @@ func writeForbidden(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusForbidden)
 	_, _ = w.Write([]byte(`{"error":"forbidden"}`))
+}
+
+const AudAdminAPI = "admin_api"
+
+type adminKey struct{}
+
+// RequireAdminAuth rejects requests without a token core minted for one named
+// admin. The admin id is the token subject and is passed on in the context.
+func RequireAdminAuth(secret string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if !ok || token == "" {
+				writeForbidden(w)
+				return
+			}
+			claims := &jwt.RegisteredClaims{}
+			if _, err := parse(token, secret, AudAdminAPI, claims); err != nil || claims.Subject == "" {
+				writeForbidden(w)
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), adminKey{}, claims.Subject)))
+		})
+	}
+}
+
+// Admin returns the admin id RequireAdminAuth put in the context.
+func Admin(ctx context.Context) string {
+	s, _ := ctx.Value(adminKey{}).(string)
+	return s
 }
