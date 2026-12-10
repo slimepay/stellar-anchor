@@ -1,0 +1,59 @@
+Captured 2026-12-10T08:14:32Z
+
+== GET https://slimepay.com/.well-known/stellar.toml
+NETWORK_PASSPHRASE="Test SDF Network ; September 2015"
+HORIZON_URL="https://horizon-testnet.stellar.org"
+ACCOUNTS=["GBHZJYFAUF3QK47NQQAGWAOUOXFMY6DQ2UUX6IJUDPCKDKKMU4FKTWGE"]
+SIGNING_KEY="GCEXAOQNZ233G2KSLIVBNOVI5KTXKI7FELMEDFZ5KBQ5NP3ICG4BXYRU"
+WEB_AUTH_ENDPOINT="https://anchor.slimepay.com/auth"
+TRANSFER_SERVER="https://anchor.slimepay.com/sep6"
+TRANSFER_SERVER_SEP0024="https://anchor.slimepay.com/sep24"
+KYC_SERVER="https://anchor.slimepay.com/sep12"
+ANCHOR_QUOTE_SERVER="https://anchor.slimepay.com/sep38"
+DIRECT_PAYMENT_SERVER="https://anchor.slimepay.com/sep31"
+
+[DOCUMENTATION]
+ORG_NAME="Slimepay"
+ORG_URL="https://slimepay.com"
+ORG_DESCRIPTION="Withdraw USDC and XLM from Stellar to Nigerian bank accounts."
+ORG_TWITTER="slimepay"
+
+[[CURRENCIES]]
+code="USDC"
+issuer="GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+status="test"
+is_asset_anchored=true
+anchor_asset_type="fiat"
+anchor_asset="USD"
+display_decimals=2
+desc="USD Coin. Withdraw to a Nigerian bank account in naira."
+
+[[CURRENCIES]]
+code="native"
+status="test"
+is_asset_anchored=false
+anchor_asset_type="crypto"
+display_decimals=7
+desc="Stellar Lumens. Withdraw to a Nigerian bank account in naira."
+
+[HTTP 200]
+
+== GET https://anchor.slimepay.com/sep38/info
+{"assets":[{"asset":"stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"},{"asset":"stellar:native"},{"asset":"iso4217:NGN","country_codes":["NG"],"buy_delivery_methods":[{"name":"bank_account","description":"Naira paid to a Nigerian bank account"}]}]}
+[HTTP 200]
+
+== GET https://anchor.slimepay.com/sep38/prices?sell_asset=stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5&sell_amount=10
+{"buy_assets":[{"asset":"iso4217:NGN","price":"0.000732659774","decimals":2}]}
+[HTTP 200]
+
+== GET https://anchor.slimepay.com/sep31/info
+{"receive":{"native":{"enabled":true,"quotes_supported":true,"quotes_required":false,"min_amount":1,"max_amount":10000,"funding_methods":["bank_account"]},"USDC":{"enabled":true,"quotes_supported":true,"quotes_required":false,"min_amount":1,"max_amount":1000,"funding_methods":["bank_account"]}}}
+[HTTP 200]
+
+== GET https://anchor.slimepay.com/sep24/info
+{"deposit":{},"withdraw":{"native":{"enabled":true,"min_amount":1,"max_amount":10000},"USDC":{"enabled":true,"min_amount":1,"max_amount":1000}},"fee":{"enabled":false},"features":{"account_creation":false,"claimable_balances":false}}
+[HTTP 200]
+
+== GET https://anchor.slimepay.com/sep6/info
+{"deposit":{},"deposit-exchange":{},"withdraw":{"native":{"enabled":true,"authentication_required":true,"min_amount":1,"max_amount":10000,"funding_methods":["bank_account"],"types":{"bank_account":{"fields":{}}}},"USDC":{"enabled":true,"authentication_required":true,"min_amount":1,"max_amount":1000,"funding_methods":["bank_account"],"types":{"bank_account":{"fields":{}}}}},"withdraw-exchange":{"native":{"enabled":true,"authentication_required":true,"min_amount":1,"max_amount":10000,"funding_methods":["bank_account"],"types":{"bank_account":{"fields":{}}}},"USDC":{"enabled":true,"authentication_required":true,"min_amount":1,"max_amount":1000,"funding_methods":["bank_account"],"types":{"bank_account":{"fields":{}}}}},"fee":{"enabled":false,"description":"Fee endpoint is not supported."},"transactions":{"enabled":true,"authentication_required":true},"transaction":{"enabled":true,"authentication_required":true},"features":{"account_creation":false,"claimable_balances":false}}
+[HTTP 200]

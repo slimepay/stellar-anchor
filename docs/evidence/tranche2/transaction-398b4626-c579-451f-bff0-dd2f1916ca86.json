@@ -1,0 +1,25 @@
+{
+  "withdraw_anchor_account": "GBHZJYFAUF3QK47NQQAGWAOUOXFMY6DQ2UUX6IJUDPCKDKKMU4FKTWGE",
+  "withdraw_memo": "8698156290096448213",
+  "withdraw_memo_type": "id",
+  "id": "398b4626-c579-451f-bff0-dd2f1916ca86",
+  "kind": "withdrawal",
+  "status": "completed",
+  "more_info_url": "https://stellar-anchor-production.up.railway.app/more-info?transaction_id=398b4626-c579-451f-bff0-dd2f1916ca86&token=<redacted>",
+  "amount_in": "5.0000000",
+  "amount_in_asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+  "amount_out": "6823.65",
+  "amount_out_asset": "iso4217:NGN",
+  "fee_details": {
+    "total": "0.0000000",
+    "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+  },
+  "started_at": "2026-12-09T20:55:09.302529Z",
+  "completed_at": "2026-12-09T20:55:54.661574Z",
+  "stellar_transaction_id": "3eae75c333b646f33d10da17698cb5862840410125160d6dd901be4434697f12",
+  "external_transaction_id": "anchor-398b4626-c579-451f-bff0-dd2f1916ca86",
+  "message": "naira sent to your bank account",
+  "refunded": false,
+  "from": "GBUEX2GXOHAPA4BHMK57GE5S37TVYGUCH6SSJHDNNKHXNLITWNYXJHU5",
+  "to": "GBHZJYFAUF3QK47NQQAGWAOUOXFMY6DQ2UUX6IJUDPCKDKKMU4FKTWGE"
+}

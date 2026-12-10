@@ -1,0 +1,57 @@
+--- PASS: TestPayoutCheck (0.00s)
+--- PASS: TestUnclaimedPayoutIsFine (0.00s)
+PASS
+ok  	aidmedium/stellar-anchor/internal/payoutcheck	3.746s
+--- PASS: TestIndicativeSellAmountNoFee (0.00s)
+--- PASS: TestFirmSellAmountWithProductionFee (0.00s)
+--- PASS: TestFirmBuyAmountPaysAtLeastTheBuyAmount (0.00s)
+--- PASS: TestXLMQuoteUsesConfiguredRateAndUSDCForTheFixedFee (0.00s)
+--- PASS: TestRefusesBadLiveRates (0.00s)
+--- PASS: TestConfiguredFallbackOnlyWhenAllowed (0.00s)
+--- PASS: TestRefusesBadRequests (0.00s)
+--- PASS: TestFeeLargerThanAmountRefused (0.00s)
+--- PASS: TestUseBindsOnceAndRefusesExpired (0.00s)
+--- PASS: TestRateCallback (0.02s)
+--- PASS: TestRateCallbackErrors (0.01s)
+--- PASS: TestGrossBuyAmountTakesTheFeeFromWhatIsReceived (0.00s)
+PASS
+ok  	aidmedium/stellar-anchor/internal/quote	3.230s
+--- PASS: TestPublishedVectors (0.00s)
+--- PASS: TestEventIsSignedAndDelivered (0.02s)
+--- PASS: TestOneEventPerChange (0.00s)
+--- PASS: TestOnlyPartnerStatusesAndSEP31 (0.00s)
+--- PASS: TestRetriesOnScheduleThenAlerts (0.01s)
+--- PASS: TestSafeClientRefusesInternalAddresses (0.00s)
+--- PASS: TestRegisterNeedsHTTPS (0.00s)
+--- PASS: TestSelfServeRegistration (0.00s)
+PASS
+ok  	aidmedium/stellar-anchor/internal/webhook	3.529s
+--- PASS: TestTwoAdminsRefund (0.00s)
+--- PASS: TestSameAdminRefused (0.00s)
+--- PASS: TestApproveNeedsMark (0.00s)
+--- PASS: TestMemoFoundAtApprovalCancels (0.00s)
+--- PASS: TestSentChecksTheLedger (0.00s)
+--- PASS: TestOneRefundTxForOnePayment (0.00s)
+--- PASS: TestUnmatchedIdempotent (0.00s)
+--- PASS: TestSAPScan (0.00s)
+--- PASS: TestHandlerUsesTokenAdmin (0.00s)
+PASS
+ok  	aidmedium/stellar-anchor/internal/refund	3.943s
+--- PASS: TestSameChallengeRefusedTwice (0.02s)
+--- PASS: TestRefusedBySAPCanBeRetried (0.01s)
+--- PASS: TestUnreadableAndGetPassThrough (0.01s)
+--- PASS: TestMemStoreExpiry (0.00s)
+PASS
+ok  	aidmedium/stellar-anchor/internal/sep10guard	3.852s
+--- PASS: TestHappyPath (0.00s)
+--- PASS: TestPartnerQuoteIsUsedAndLocked (0.00s)
+--- PASS: TestQuoteMismatchFails (0.00s)
+--- PASS: TestReceiverKYC (0.00s)
+--- PASS: TestWrongPaymentsAreHeld (0.00s)
+--- PASS: TestDuplicatePayoutRefused (0.00s)
+--- PASS: TestNetworkMismatchRefused (0.00s)
+--- PASS: TestKnowsMemo (0.00s)
+--- PASS: TestReconcileFlagsMismatch (0.00s)
+--- PASS: TestOnlyReceivesAreProcessed (0.00s)
+PASS
+ok  	aidmedium/stellar-anchor/internal/sep31	2.224s

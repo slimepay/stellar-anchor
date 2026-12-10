@@ -1,0 +1,9 @@
+ok  	aidmedium/slimepay/router	(cached)
+ok  	aidmedium/slimepay/services	(cached)
+ok  	aidmedium/slimepay/pkg/anchorclient	(cached)
+ok  	aidmedium/slimepay/merchantverify	(cached)
+ok  	aidmedium/slimepay/kyc	(cached)
+?   	aidmedium/slimepay/cron	[no test files]
+ok  	aidmedium/slimepay/tests/crypto	(cached)
+
+[exited with code 0]

@@ -1,0 +1,27 @@
+ok  	aidmedium/stellar-anchor/cmd/server	3.346s
+?   	aidmedium/stellar-anchor/internal/alert	[no test files]
+?   	aidmedium/stellar-anchor/internal/audit	[no test files]
+ok  	aidmedium/stellar-anchor/internal/auth	(cached)
+ok  	aidmedium/stellar-anchor/internal/chain	(cached)
+ok  	aidmedium/stellar-anchor/internal/checkout	(cached)
+ok  	aidmedium/stellar-anchor/internal/config	(cached)
+ok  	aidmedium/stellar-anchor/internal/customer	(cached)
+?   	aidmedium/stellar-anchor/internal/db	[no test files]
+?   	aidmedium/stellar-anchor/internal/funds	[no test files]
+ok  	aidmedium/stellar-anchor/internal/interactive	0.744s
+ok  	aidmedium/stellar-anchor/internal/kyc	(cached)
+ok  	aidmedium/stellar-anchor/internal/kycwatch	(cached)
+ok  	aidmedium/stellar-anchor/internal/money	(cached)
+ok  	aidmedium/stellar-anchor/internal/observer	(cached)
+ok  	aidmedium/stellar-anchor/internal/payout	(cached)
+ok  	aidmedium/stellar-anchor/internal/payoutcheck	(cached)
+ok  	aidmedium/stellar-anchor/internal/quote	(cached)
+ok  	aidmedium/stellar-anchor/internal/refund	(cached)
+ok  	aidmedium/stellar-anchor/internal/sap	(cached)
+ok  	aidmedium/stellar-anchor/internal/secure	(cached)
+ok  	aidmedium/stellar-anchor/internal/sep10guard	(cached)
+ok  	aidmedium/stellar-anchor/internal/sep31	(cached)
+ok  	aidmedium/stellar-anchor/internal/toml	(cached)
+ok  	aidmedium/stellar-anchor/internal/tracker	(cached)
+ok  	aidmedium/stellar-anchor/internal/webhook	(cached)
+ok  	aidmedium/stellar-anchor/internal/withdrawal	(cached)
