@@ -53,10 +53,20 @@ func (s *Service) getTyped(ctx context.Context, q Query, typ string) (*Response,
 		return nil, errTypesOff
 	}
 	pr := profiles[typ]
+	var (
+		c   *Customer
+		err error
+	)
 	if q.ID == "" {
-		return &Response{Status: StatusNeedsInfo, Fields: specs(pr, nil)}, nil
+		// SAP checks a new customer's ownership by looking it up by account,
+		// memo and type, and expects the id the PUT just returned.
+		c, err = s.typed.Latest(ctx, q.Account, q.Memo, typ)
+		if errors.Is(err, ErrNotFound) {
+			return &Response{Status: StatusNeedsInfo, Fields: specs(pr, nil)}, nil
+		}
+	} else {
+		c, err = s.findTyped(ctx, q.ID, q.Account)
 	}
-	c, err := s.findTyped(ctx, q.ID, q.Account)
 	if err != nil {
 		return nil, err
 	}

@@ -49,6 +49,19 @@ func (m *memStore) FindByAccount(_ context.Context, account, memo string) (*Cust
 	return nil, ErrNotFound
 }
 
+func (m *memStore) Latest(_ context.Context, account, memo, typ string) (*Customer, error) {
+	var latest *Customer
+	for _, c := range m.byID {
+		if c.Account == account && c.Memo == memo && c.Type == typ && (latest == nil || c.CreatedAt.After(latest.CreatedAt)) {
+			latest = c
+		}
+	}
+	if latest == nil {
+		return nil, ErrNotFound
+	}
+	return clone(latest), nil
+}
+
 func (m *memStore) Save(_ context.Context, c *Customer) error {
 	m.byID[c.ID] = clone(c)
 	return nil

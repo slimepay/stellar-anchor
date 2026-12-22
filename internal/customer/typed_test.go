@@ -3,6 +3,7 @@ package customer
 import (
 	"context"
 	"testing"
+	"time"
 
 	"aidmedium/stellar-anchor/internal/kyc"
 
@@ -68,6 +69,28 @@ func TestTypedGetWithoutIDListsTheTypesFields(t *testing.T) {
 	assert.Contains(t, resp.Fields, "id_number")
 	assert.Contains(t, resp.Fields, "bank_account_number")
 	assert.True(t, resp.Fields["email_address"].Optional)
+}
+
+func TestTypedGetWithoutIDReturnsTheNewestCustomer(t *testing.T) {
+	svc, _, _, _ := setupTyped()
+	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	svc.now = func() time.Time { return now }
+	first, err := svc.Put(ctx, PutRequest{Account: "GPARTNER", Type: TypeSep31Receiver, Fields: receiverFields()})
+	require.NoError(t, err)
+	now = now.Add(time.Second)
+	second, err := svc.Put(ctx, PutRequest{Account: "GPARTNER", Type: TypeSep31Receiver, Fields: receiverFields()})
+	require.NoError(t, err)
+	_, err = svc.Put(ctx, PutRequest{Account: "GPARTNER", Type: TypeSep31Sender, Fields: map[string]string{"first_name": "Jane", "last_name": "Doe"}})
+	require.NoError(t, err)
+
+	got, err := svc.Get(ctx, Query{Account: "GPARTNER", Type: TypeSep31Receiver})
+	require.NoError(t, err)
+	assert.Equal(t, second.ID, got.ID, "SAP's ownership check finds the customer the PUT created")
+	assert.NotEqual(t, first.ID, got.ID)
+
+	got, err = svc.Get(ctx, Query{Account: "GPARTNER", Memo: "7", Type: TypeSep31Receiver})
+	require.NoError(t, err)
+	assert.Empty(t, got.ID, "another memo is another customer")
 }
 
 func TestTypedCustomerOfAnotherAccountIsHidden(t *testing.T) {

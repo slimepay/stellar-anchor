@@ -38,6 +38,8 @@ type Customer struct {
 type Store interface {
 	Get(ctx context.Context, id string) (*Customer, error)
 	FindByAccount(ctx context.Context, account, memo string) (*Customer, error)
+	// Latest returns the newest customer of a type under an account and memo.
+	Latest(ctx context.Context, account, memo, typ string) (*Customer, error)
 	Save(ctx context.Context, c *Customer) error
 	Delete(ctx context.Context, id string) error
 }
@@ -68,8 +70,8 @@ type MongoStore struct {
 }
 
 // NewTypedMongoStore keeps SEP-31 senders and receivers in sep31_customers. A
-// partner registers many of them under one account, so they are found by id
-// and the account is not unique there.
+// partner registers many of them under one account, so the account is not
+// unique there: they are found by id, or the newest by account, memo and type.
 func NewTypedMongoStore(ctx context.Context, db *mongo.Database, box *secure.Box) (*MongoStore, error) {
 	coll := db.Collection("sep31_customers")
 	if _, err := coll.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "account", Value: 1}}}); err != nil {
@@ -98,9 +100,14 @@ func (s *MongoStore) FindByAccount(ctx context.Context, account, memo string) (*
 	return s.findOne(ctx, bson.M{"account": account, "memo": memo})
 }
 
-func (s *MongoStore) findOne(ctx context.Context, filter bson.M) (*Customer, error) {
+func (s *MongoStore) Latest(ctx context.Context, account, memo, typ string) (*Customer, error) {
+	return s.findOne(ctx, bson.M{"account": account, "memo": memo, "type": typ},
+		options.FindOne().SetSort(bson.D{{Key: "created_at", Value: -1}}))
+}
+
+func (s *MongoStore) findOne(ctx context.Context, filter bson.M, opts ...*options.FindOneOptions) (*Customer, error) {
 	var doc document
-	err := s.coll.FindOne(ctx, filter).Decode(&doc)
+	err := s.coll.FindOne(ctx, filter, opts...).Decode(&doc)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil, ErrNotFound
 	}
