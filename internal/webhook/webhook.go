@@ -71,16 +71,17 @@ const (
 
 // Delivery is one event on its way to one partner.
 type Delivery struct {
-	EventID    string
-	PartnerID  string
-	URL        string
-	Body       []byte
-	Attempts   int
-	NextAt     time.Time
-	Status     string
-	LastStatus int
-	LastError  string
-	CreatedAt  time.Time
+	EventID       string
+	TransactionID string
+	PartnerID     string
+	URL           string
+	Body          []byte
+	Attempts      int
+	NextAt        time.Time
+	Status        string
+	LastStatus    int
+	LastError     string
+	CreatedAt     time.Time
 }
 
 type Attempt struct {
@@ -98,6 +99,9 @@ type Store interface {
 	Save(ctx context.Context, d *Delivery) error
 	LogAttempt(ctx context.Context, a Attempt) error
 	Get(ctx context.Context, eventID string) (*Delivery, error)
+	// ForTransaction returns every delivery for a transaction, oldest first,
+	// with the attempts made for each.
+	ForTransaction(ctx context.Context, txID string) ([]Delivery, []Attempt, error)
 }
 
 var ErrNotFound = errors.New("not found")
@@ -171,7 +175,7 @@ func (s *Service) StatusChanged(ctx context.Context, c tracker.Change) {
 		return
 	}
 	now := s.now().UTC()
-	if _, err := s.store.Enqueue(ctx, &Delivery{EventID: env.ID, PartnerID: p.ID, URL: p.URL, Body: body,
+	if _, err := s.store.Enqueue(ctx, &Delivery{EventID: env.ID, TransactionID: tx.ID, PartnerID: p.ID, URL: p.URL, Body: body,
 		Status: DeliveryPending, NextAt: now, CreatedAt: now}); err != nil {
 		log.Error().Err(err).Str("event", env.ID).Msg("webhook: failed to queue")
 	}

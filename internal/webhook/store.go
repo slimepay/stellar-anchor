@@ -13,16 +13,17 @@ import (
 )
 
 type deliveryDoc struct {
-	EventID    string    `bson:"_id"`
-	PartnerID  string    `bson:"partner_id"`
-	URL        string    `bson:"url"`
-	Body       []byte    `bson:"body"`
-	Attempts   int       `bson:"attempts"`
-	NextAt     time.Time `bson:"next_at"`
-	Status     string    `bson:"status"`
-	LastStatus int       `bson:"last_status"`
-	LastError  string    `bson:"last_error,omitempty"`
-	CreatedAt  time.Time `bson:"created_at"`
+	EventID       string    `bson:"_id"`
+	TransactionID string    `bson:"transaction_id,omitempty"`
+	PartnerID     string    `bson:"partner_id"`
+	URL           string    `bson:"url"`
+	Body          []byte    `bson:"body"`
+	Attempts      int       `bson:"attempts"`
+	NextAt        time.Time `bson:"next_at"`
+	Status        string    `bson:"status"`
+	LastStatus    int       `bson:"last_status"`
+	LastError     string    `bson:"last_error,omitempty"`
+	CreatedAt     time.Time `bson:"created_at"`
 }
 
 type attemptDoc struct {
@@ -40,6 +41,9 @@ type MongoStore struct{ deliveries, attempts *mongo.Collection }
 func NewMongoStore(ctx context.Context, db *mongo.Database) (*MongoStore, error) {
 	s := &MongoStore{deliveries: db.Collection("webhook_deliveries"), attempts: db.Collection("webhook_attempts")}
 	if _, err := s.deliveries.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "status", Value: 1}, {Key: "next_at", Value: 1}}}); err != nil {
+		return nil, err
+	}
+	if _, err := s.deliveries.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "transaction_id", Value: 1}}}); err != nil {
 		return nil, err
 	}
 	if _, err := s.attempts.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "event_id", Value: 1}}}); err != nil {
@@ -94,6 +98,39 @@ func (s *MongoStore) Get(ctx context.Context, eventID string) (*Delivery, error)
 	}
 	out := Delivery(d)
 	return &out, nil
+}
+
+func (s *MongoStore) ForTransaction(ctx context.Context, txID string) ([]Delivery, []Attempt, error) {
+	cur, err := s.deliveries.Find(ctx, bson.M{"transaction_id": txID}, options.Find().SetSort(bson.D{{Key: "created_at", Value: 1}}))
+	if err != nil {
+		return nil, nil, err
+	}
+	var docs []deliveryDoc
+	if err := cur.All(ctx, &docs); err != nil {
+		return nil, nil, err
+	}
+	if len(docs) == 0 {
+		return nil, nil, nil
+	}
+	out := make([]Delivery, len(docs))
+	ids := make([]string, len(docs))
+	for i, d := range docs {
+		out[i] = Delivery(d)
+		ids[i] = d.EventID
+	}
+	acur, err := s.attempts.Find(ctx, bson.M{"event_id": bson.M{"$in": ids}}, options.Find().SetSort(bson.D{{Key: "at", Value: 1}}))
+	if err != nil {
+		return nil, nil, err
+	}
+	var adocs []attemptDoc
+	if err := acur.All(ctx, &adocs); err != nil {
+		return nil, nil, err
+	}
+	attempts := make([]Attempt, len(adocs))
+	for i, a := range adocs {
+		attempts[i] = Attempt(a)
+	}
+	return out, attempts, nil
 }
 
 // MemStore keeps deliveries in memory, for tests.
@@ -153,4 +190,25 @@ func (s *MemStore) Get(_ context.Context, eventID string) (*Delivery, error) {
 		return nil, ErrNotFound
 	}
 	return &d, nil
+}
+
+func (s *MemStore) ForTransaction(_ context.Context, txID string) ([]Delivery, []Attempt, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Delivery
+	events := map[string]bool{}
+	for _, d := range s.M {
+		if d.TransactionID == txID {
+			out = append(out, d)
+			events[d.EventID] = true
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	var attempts []Attempt
+	for _, a := range s.Attempts {
+		if events[a.EventID] {
+			attempts = append(attempts, a)
+		}
+	}
+	return out, attempts, nil
 }

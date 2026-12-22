@@ -23,7 +23,12 @@ const (
 	MainnetHorizonURL = "https://horizon.stellar.org"
 	MainnetUSDCIssuer = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
 
-	DojahURL = "https://api.dojah.io"
+	DojahURL        = "https://api.dojah.io"
+	DojahSandboxURL = "https://sandbox.dojah.io"
+
+	// KYC_VERIFIER values. Mainnet must use Dojah.
+	KYCTestnet = "testnet"
+	KYCDojah   = "dojah"
 
 	minSharedSecretLen = 32
 )
@@ -52,9 +57,13 @@ type Config struct {
 	DatabaseName  string
 	EncryptionKey []byte
 
+	KYCVerifier    string
 	DojahBaseURL   string
 	DojahAppID     string
 	DojahSecretKey string
+	// DojahLogExchanges logs each Dojah call with identity values masked.
+	// Testnet only.
+	DojahLogExchanges bool
 
 	CoreAPIURL    string
 	CoreAPISecret string
@@ -118,8 +127,8 @@ type Config struct {
 }
 
 // Load reads the Business Server configuration from the environment.
-// STELLAR_NETWORK is testnet (the default) or mainnet. Dojah is only used on
-// mainnet, so its settings are only required there.
+// STELLAR_NETWORK is testnet (the default) or mainnet. Dojah settings are
+// required on mainnet, and on testnet only when KYC_VERIFIER=dojah.
 func Load() (*Config, error) {
 	var missing []string
 	req := func(key string) string {
@@ -158,14 +167,25 @@ func Load() (*Config, error) {
 		Sep24MoreInfoSecret:  strings.TrimSpace(os.Getenv("SEP24_MORE_INFO_JWT_SECRET")),
 		DatabaseURL:          req("DATABASE_URL"),
 		DatabaseName:         getEnv("DATABASE_NAME", "stellar_anchor"),
-		DojahBaseURL:         strings.TrimRight(getEnv("DOJAH_BASE_URL", DojahURL), "/"),
 		DojahAppID:           strings.TrimSpace(os.Getenv("DOJAH_APP_ID")),
 		DojahSecretKey:       strings.TrimSpace(os.Getenv("DOJAH_SECRET_KEY")),
 		CoreAPIURL:           strings.TrimRight(req("CORE_API_URL"), "/"),
 		CoreAPISecret:        req("CORE_API_SECRET"),
 		AlertWebhookURL:      strings.TrimSpace(os.Getenv("ALERT_WEBHOOK_URL")),
 	}
+	verifier, dojahURL := KYCTestnet, DojahSandboxURL
 	if network == Mainnet {
+		verifier, dojahURL = KYCDojah, DojahURL
+	}
+	cfg.KYCVerifier = strings.ToLower(getEnv("KYC_VERIFIER", verifier))
+	switch {
+	case cfg.KYCVerifier != KYCTestnet && cfg.KYCVerifier != KYCDojah:
+		return nil, fmt.Errorf("KYC_VERIFIER must be testnet or dojah, got %q", cfg.KYCVerifier)
+	case network == Mainnet && cfg.KYCVerifier != KYCDojah:
+		return nil, fmt.Errorf("KYC_VERIFIER must be dojah on mainnet")
+	}
+	cfg.DojahBaseURL = strings.TrimRight(getEnv("DOJAH_BASE_URL", dojahURL), "/")
+	if cfg.KYCVerifier == KYCDojah {
 		req("DOJAH_APP_ID")
 		req("DOJAH_SECRET_KEY")
 	}
@@ -248,6 +268,7 @@ func loadTranche2(cfg *Config) error {
 		{"QUOTE_ALLOW_CONFIGURED_RATE", &cfg.QuoteAllowConfiguredRate},
 		{"MONITORING_ENABLED", &cfg.MonitoringEnabled},
 		{"PAYOUT_CHECK_ENABLED", &cfg.PayoutCheckEnabled},
+		{"DOJAH_LOG_EXCHANGES", &cfg.DojahLogExchanges},
 	}
 	for _, f := range flags {
 		if *f.dst, err = flag(f.key); err != nil {
@@ -256,6 +277,9 @@ func loadTranche2(cfg *Config) error {
 	}
 	if cfg.QuoteAllowConfiguredRate && cfg.Network == Mainnet {
 		return fmt.Errorf("QUOTE_ALLOW_CONFIGURED_RATE is for testnet only")
+	}
+	if cfg.DojahLogExchanges && cfg.Network == Mainnet {
+		return fmt.Errorf("DOJAH_LOG_EXCHANGES is for testnet only")
 	}
 	for _, d := range []struct {
 		key, fallback string

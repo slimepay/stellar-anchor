@@ -69,7 +69,21 @@ type Dojah struct {
 	appID     string
 	secretKey string
 	http      *http.Client
+	record    func(Exchange)
 }
+
+// Exchange is one Dojah call with names, ID numbers and dates masked. Match
+// results and statuses are kept.
+type Exchange struct {
+	Method   string          `json:"method"`
+	Path     string          `json:"path"`
+	Request  json.RawMessage `json:"request,omitempty"`
+	Status   int             `json:"status"`
+	Response json.RawMessage `json:"response,omitempty"`
+}
+
+// Record calls fn after every Dojah call.
+func (d *Dojah) Record(fn func(Exchange)) { d.record = fn }
 
 func NewDojah(baseURL, appID, secretKey string) *Dojah {
 	return &Dojah{
@@ -230,6 +244,9 @@ func (d *Dojah) do(ctx context.Context, method, path string, body, out any) erro
 	if err != nil {
 		return fmt.Errorf("dojah: %w", err)
 	}
+	if d.record != nil {
+		d.record(maskExchange(method, path, body, resp.StatusCode, raw))
+	}
 
 	switch {
 	case resp.StatusCode == http.StatusOK:
@@ -255,4 +272,57 @@ func parseDate(s string) (time.Time, bool) {
 		}
 	}
 	return time.Time{}, false
+}
+
+// kept are the fields left unmasked. They hold match results, not identity data.
+var kept = map[string]bool{"status": true, "match_status": true, "risk_level": true, "message": true, "error": true}
+
+func maskExchange(method, path string, body any, status int, raw []byte) Exchange {
+	ex := Exchange{Method: method, Status: status}
+	p, query, _ := strings.Cut(path, "?")
+	ex.Path = p
+	if query != "" {
+		vals, _ := url.ParseQuery(query)
+		masked := map[string]string{}
+		for k := range vals {
+			masked[k] = "<masked>"
+		}
+		ex.Request, _ = json.Marshal(masked)
+	}
+	if body != nil {
+		var v any
+		if b, err := json.Marshal(body); err == nil && json.Unmarshal(b, &v) == nil {
+			ex.Request, _ = json.Marshal(mask(v, ""))
+		}
+	}
+	var v any
+	if json.Unmarshal(raw, &v) == nil {
+		ex.Response, _ = json.Marshal(mask(v, ""))
+	}
+	return ex
+}
+
+// mask replaces every string except the kept fields.
+func mask(v any, key string) any {
+	switch t := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, val := range t {
+			out[k] = mask(val, k)
+		}
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, val := range t {
+			out[i] = mask(val, key)
+		}
+		return out
+	case string:
+		if kept[key] || t == "" {
+			return t
+		}
+		return "<masked>"
+	default:
+		return t
+	}
 }

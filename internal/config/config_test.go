@@ -47,7 +47,8 @@ func TestLoad(t *testing.T) {
 	assert.Equal(t, TestnetPassphrase, cfg.NetworkPassphrase)
 	assert.Equal(t, TestnetUSDCIssuer, cfg.USDCIssuer)
 	assert.Equal(t, Testnet, cfg.Network)
-	assert.Equal(t, DojahURL, cfg.DojahBaseURL)
+	assert.Equal(t, KYCTestnet, cfg.KYCVerifier)
+	assert.Equal(t, DojahSandboxURL, cfg.DojahBaseURL, "testnet never defaults to production Dojah")
 	assert.Equal(t, "http://platform:8085", cfg.PlatformURL)
 	assert.Equal(t, "250.50", cfg.NGNPerXLM.FloatString(2))
 	assert.Equal(t, "15s", cfg.PollInterval.String())
@@ -62,6 +63,18 @@ func TestLoadMainnet(t *testing.T) {
 	assert.Equal(t, MainnetPassphrase, cfg.NetworkPassphrase)
 	assert.Equal(t, MainnetHorizonURL, cfg.HorizonURL)
 	assert.Equal(t, MainnetUSDCIssuer, cfg.USDCIssuer)
+	assert.Equal(t, KYCDojah, cfg.KYCVerifier)
+	assert.Equal(t, DojahURL, cfg.DojahBaseURL)
+
+	t.Setenv("KYC_VERIFIER", "testnet")
+	_, err = Load()
+	assert.ErrorContains(t, err, "KYC_VERIFIER must be dojah on mainnet")
+	t.Setenv("KYC_VERIFIER", "")
+
+	t.Setenv("DOJAH_LOG_EXCHANGES", "true")
+	_, err = Load()
+	assert.ErrorContains(t, err, "DOJAH_LOG_EXCHANGES is for testnet only")
+	t.Setenv("DOJAH_LOG_EXCHANGES", "")
 
 	t.Setenv("DOJAH_APP_ID", "")
 	_, err = Load()
@@ -74,6 +87,23 @@ func TestLoadTestnetWithoutDojah(t *testing.T) {
 	t.Setenv("DOJAH_SECRET_KEY", "")
 	_, err := Load()
 	assert.NoError(t, err)
+}
+
+func TestLoadTestnetDojahSandbox(t *testing.T) {
+	validEnv(t)
+	t.Setenv("KYC_VERIFIER", "dojah")
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, KYCDojah, cfg.KYCVerifier)
+	assert.Equal(t, DojahSandboxURL, cfg.DojahBaseURL)
+
+	t.Setenv("DOJAH_SECRET_KEY", "")
+	_, err = Load()
+	assert.ErrorContains(t, err, "DOJAH_SECRET_KEY", "the sandbox needs credentials too")
+
+	t.Setenv("KYC_VERIFIER", "maybe")
+	_, err = Load()
+	assert.ErrorContains(t, err, "KYC_VERIFIER must be testnet or dojah")
 }
 
 func TestLoadMoreInfoSecrets(t *testing.T) {

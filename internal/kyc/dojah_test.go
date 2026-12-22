@@ -186,3 +186,24 @@ func TestUnknownIDType(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, StatusRejected, dec.Status)
 }
+
+func TestRecordMasksIdentity(t *testing.T) {
+	f := &fakeDojah{bvnStatus: 200, bvnBody: bvnMatch, amlStatus: 200, amlBody: noMatch}
+	d := f.start(t)
+	var got []Exchange
+	d.Record(func(e Exchange) { got = append(got, e) })
+	_, err := d.Verify(context.Background(), bvnIdentity())
+	require.NoError(t, err)
+
+	require.Len(t, got, 2)
+	all, _ := json.Marshal(got)
+	for _, secret := range []string{"22222222222", "2*****22222", "Ada", "Obi", "1990-05-17", "17-05-1990", "secret-key"} {
+		assert.NotContains(t, string(all), secret)
+	}
+	assert.Equal(t, "/api/v1/kyc/bvn", got[0].Path)
+	assert.JSONEq(t, `{"bvn":"<masked>","first_name":"<masked>","last_name":"<masked>","dob":"<masked>"}`, string(got[0].Request))
+	assert.Contains(t, string(got[0].Response), `"first_name":{"confidence_value":100,"status":true}`)
+	assert.Equal(t, "/api/v2/aml/screening", got[1].Path)
+	assert.Contains(t, string(got[1].Response), `"match_status":"No Match"`)
+	assert.Contains(t, string(got[1].Request), `"pep_check":true`)
+}

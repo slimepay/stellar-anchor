@@ -67,9 +67,19 @@ func main() {
 	horizon := chain.NewHorizon(cfg.HorizonURL)
 
 	var verifier kyc.Verifier = kyc.Testnet{}
-	if cfg.Network == config.Mainnet {
-		verifier = kyc.NewDojah(cfg.DojahBaseURL, cfg.DojahAppID, cfg.DojahSecretKey)
+	kycLog := log.Info().Str("kyc_verifier", cfg.KYCVerifier)
+	if cfg.KYCVerifier == config.KYCDojah {
+		kycLog = kycLog.Str("dojah_url", cfg.DojahBaseURL)
+		dojah := kyc.NewDojah(cfg.DojahBaseURL, cfg.DojahAppID, cfg.DojahSecretKey)
+		if cfg.DojahLogExchanges {
+			dojah.Record(func(e kyc.Exchange) {
+				log.Info().Str("method", e.Method).Str("path", e.Path).Int("status", e.Status).
+					RawJSON("request", orEmpty(e.Request)).RawJSON("response", orEmpty(e.Response)).Msg("dojah exchange")
+			})
+		}
+		verifier = dojah
 	}
+	kycLog.Msg("identity verification")
 	customers := customer.NewService(customerStore, verifier, auditLog)
 	d := deps{cfg: cfg, db: mongoDB, box: box, audit: auditLog, alerts: alerts, sapClient: platform, core: core,
 		horizon: horizon, customerStore: customerStore, customers: customers, withdrawalStore: withdrawalStore}
@@ -143,4 +153,11 @@ func main() {
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal().Err(err).Msg("server error")
 	}
+}
+
+func orEmpty(b []byte) []byte {
+	if len(b) == 0 {
+		return []byte("null")
+	}
+	return b
 }

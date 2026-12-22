@@ -51,18 +51,19 @@ type deps struct {
 // tranche2 builds each enabled capability. With every flag off it returns no
 // routes and no jobs, and the platform is the plain SAP client.
 type tranche2 struct {
-	tracker   *tracker.Tracker
-	quotes    *quote.Service
-	sep31     *sep31.Processor
-	sep31DB   sep31.Store
-	checkout  *checkout.Service
-	orders    checkout.OrderReader
-	partners  *webhook.Partners
-	webhooks  *webhook.Service
-	refunds   *refund.Service
-	guard     *sep10guard.Guard
-	jobs      []func(ctx context.Context)
-	typedCust customer.Store
+	tracker    *tracker.Tracker
+	quotes     *quote.Service
+	sep31      *sep31.Processor
+	sep31DB    sep31.Store
+	checkout   *checkout.Service
+	orders     checkout.OrderReader
+	partners   *webhook.Partners
+	webhooks   *webhook.Service
+	deliveries webhook.Store
+	refunds    *refund.Service
+	guard      *sep10guard.Guard
+	jobs       []func(ctx context.Context)
+	typedCust  customer.Store
 }
 
 func mustOK(err error, what string) {
@@ -135,6 +136,7 @@ func buildTranche2(ctx context.Context, d deps) *tranche2 {
 		mustOK(err, "webhook store")
 		t.partners = webhook.NewPartners(ps, d.box, d.audit)
 		t.webhooks = webhook.NewService(t.partners, ws, d.sapClient, d.alerts)
+		t.deliveries = ws
 		t.tracker.Listen(t.webhooks)
 		t.jobs = append(t.jobs, func(ctx context.Context) { t.webhooks.Run(ctx, 30*time.Second) })
 	}
@@ -258,7 +260,7 @@ func (t *tranche2) routes(r chi.Router, d deps) {
 	if t.guard != nil {
 		r.Handle("/auth", t.guard)
 	}
-	if cfg.AdminAPISecret != "" && (t.refunds != nil || (cfg.MonitoringEnabled && t.tracker != nil)) {
+	if cfg.AdminAPISecret != "" && (t.refunds != nil || t.deliveries != nil || (cfg.MonitoringEnabled && t.tracker != nil)) {
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireAdminAuth(cfg.AdminAPISecret))
 			if t.refunds != nil {
@@ -266,6 +268,9 @@ func (t *tranche2) routes(r chi.Router, d deps) {
 			}
 			if cfg.MonitoringEnabled && t.tracker != nil {
 				tracker.NewHandler(t.tracker).Routes(r)
+			}
+			if t.deliveries != nil {
+				webhook.NewHandler(t.deliveries).Routes(r)
 			}
 		})
 	}
