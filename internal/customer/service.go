@@ -171,10 +171,11 @@ func (s *Service) Put(ctx context.Context, req PutRequest) (*Response, error) {
 		}
 	}
 
-	if req.VerifiedBy != "" && hasAll(c.Fields, identityFields) {
+	if req.VerifiedBy != "" {
 		s.attest(ctx, c, req.VerifiedBy)
+	} else {
+		s.settle(ctx, c)
 	}
-	s.settle(ctx, c)
 
 	c.UpdatedAt = s.now().UTC()
 	if err := s.store.Save(ctx, c); err != nil {
@@ -245,7 +246,9 @@ func (s *Service) verify(ctx context.Context, c *Customer) {
 	s.audit.Record(ctx, audit.Entry{Action: "kyc.decision", CustomerID: c.ID, Detail: map[string]string{"status": c.Status, "reason": dec.Reason}})
 }
 
-// attest records the identity as verified elsewhere, in place of a Dojah check.
+// attest records the customer as verified elsewhere, in place of a Dojah
+// check, so the identity fields are not required. Only the bank account the
+// naira is paid to is.
 func (s *Service) attest(ctx context.Context, c *Customer, by string) {
 	c.KYCPending = false
 	c.Verified = map[string]string{}
@@ -253,6 +256,9 @@ func (s *Service) attest(ctx context.Context, c *Customer, by string) {
 		c.Verified[name] = c.Fields[name]
 	}
 	c.Status, c.Message = StatusAccepted, ""
+	if c.Fields["bank_number"] == "" || c.Fields["bank_account_number"] == "" {
+		c.Status = StatusNeedsInfo
+	}
 	s.audit.Record(ctx, audit.Entry{Action: "kyc.attested", CustomerID: c.ID, Detail: map[string]string{"verified_by": by}})
 }
 

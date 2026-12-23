@@ -294,6 +294,11 @@ func TestAttestedIdentitySkipsDojah(t *testing.T) {
 	assert.Equal(t, StatusAccepted, resp.Status, "a rejected payee is accepted once core vouches for it")
 	assert.Equal(t, 1, v.calls, "Dojah is not run for an attested identity")
 
+	resp, err = svc.Put(ctx, PutRequest{Account: "merchant:m3", Fields: map[string]string{
+		"first_name": "Ada", "bank_number": "000013", "bank_account_number": "0123456789"}, VerifiedBy: "slimepay-core:tier1"})
+	require.NoError(t, err)
+	assert.Equal(t, StatusAccepted, resp.Status, "no NIN, BVN or birth date is needed once core vouches")
+
 	f := fullFields()
 	delete(f, "bank_account_number")
 	resp, err = svc.Put(ctx, PutRequest{Account: "merchant:m2", Fields: f, VerifiedBy: "slimepay-core:tier1"})
