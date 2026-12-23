@@ -15,6 +15,9 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
+// CoreTier1 is the attestation core sends for a merchant who passed tier 1 KYC.
+const CoreTier1 = "slimepay-core:tier1"
+
 var merchantIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 type PayeeCustomers interface {
@@ -69,7 +72,13 @@ func (h *PayeeHandler) put(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	resp, err := h.customers.Put(r.Context(), customer.PutRequest{Account: PayeeAccount(id), Fields: fields})
+	// Core sends kyc_verified_by only for merchants who passed its tier 1 KYC,
+	// and only core holds the merchant API secret this route requires.
+	verifiedBy := ""
+	if body["kyc_verified_by"] == CoreTier1 {
+		verifiedBy = CoreTier1
+	}
+	resp, err := h.customers.Put(r.Context(), customer.PutRequest{Account: PayeeAccount(id), Fields: fields, VerifiedBy: verifiedBy})
 	var verr *customer.ValidationError
 	switch {
 	case errors.As(err, &verr):

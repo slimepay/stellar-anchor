@@ -279,3 +279,24 @@ func TestDelete(t *testing.T) {
 	_, err = svc.Lookup(ctx, "GABC", "")
 	assert.ErrorIs(t, err, ErrNotFound)
 }
+
+func TestAttestedIdentitySkipsDojah(t *testing.T) {
+	svc, _, v := setup()
+	ctx := context.Background()
+	v.decision = kyc.Decision{Status: kyc.StatusRejected, Reason: "not in the sandbox"}
+
+	resp, err := svc.Put(ctx, PutRequest{Account: "merchant:m1", Fields: fullFields()})
+	require.NoError(t, err)
+	assert.Equal(t, StatusRejected, resp.Status)
+
+	resp, err = svc.Put(ctx, PutRequest{Account: "merchant:m1", Fields: fullFields(), VerifiedBy: "slimepay-core:tier1"})
+	require.NoError(t, err)
+	assert.Equal(t, StatusAccepted, resp.Status, "a rejected payee is accepted once core vouches for it")
+	assert.Equal(t, 1, v.calls, "Dojah is not run for an attested identity")
+
+	f := fullFields()
+	delete(f, "bank_account_number")
+	resp, err = svc.Put(ctx, PutRequest{Account: "merchant:m2", Fields: f, VerifiedBy: "slimepay-core:tier1"})
+	require.NoError(t, err)
+	assert.Equal(t, StatusNeedsInfo, resp.Status, "a bank account is still required")
+}

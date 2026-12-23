@@ -130,6 +130,10 @@ type PutRequest struct {
 	Memo    string
 	Type    string
 	Fields  map[string]string
+	// VerifiedBy names a trusted system that has already verified the
+	// identity fields, so Dojah is not run again. Only core's merchant payee
+	// API sets it, after the merchant passed tier 1 KYC there.
+	VerifiedBy string
 }
 
 func (s *Service) Put(ctx context.Context, req PutRequest) (*Response, error) {
@@ -167,6 +171,9 @@ func (s *Service) Put(ctx context.Context, req PutRequest) (*Response, error) {
 		}
 	}
 
+	if req.VerifiedBy != "" && hasAll(c.Fields, identityFields) {
+		s.attest(ctx, c, req.VerifiedBy)
+	}
 	s.settle(ctx, c)
 
 	c.UpdatedAt = s.now().UTC()
@@ -236,6 +243,17 @@ func (s *Service) verify(ctx context.Context, c *Customer) {
 		c.Status, c.Message = StatusProcessing, dec.Reason
 	}
 	s.audit.Record(ctx, audit.Entry{Action: "kyc.decision", CustomerID: c.ID, Detail: map[string]string{"status": c.Status, "reason": dec.Reason}})
+}
+
+// attest records the identity as verified elsewhere, in place of a Dojah check.
+func (s *Service) attest(ctx context.Context, c *Customer, by string) {
+	c.KYCPending = false
+	c.Verified = map[string]string{}
+	for _, name := range identityFields {
+		c.Verified[name] = c.Fields[name]
+	}
+	c.Status, c.Message = StatusAccepted, ""
+	s.audit.Record(ctx, audit.Entry{Action: "kyc.attested", CustomerID: c.ID, Detail: map[string]string{"verified_by": by}})
 }
 
 // settle runs KYC as soon as the identity fields are complete, so identity
