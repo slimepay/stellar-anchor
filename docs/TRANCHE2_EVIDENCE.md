@@ -1,6 +1,6 @@
 # Tranche 2 Evidence
 
-Evidence for the SCF #45 Tranche 2 completion criteria, produced against the public testnet deployment on 9 December 2026. The raw files are in [evidence/tranche2](evidence/tranche2).
+Evidence for the SCF #45 Tranche 2 completion criteria, produced against the public testnet deployment on 9 December 2026 and updated on 22 December 2026 for the review feedback (see [Review follow-up](#review-follow-up-22-december-2026)). The raw files are in [evidence/tranche2](evidence/tranche2).
 
 ## Links
 
@@ -13,9 +13,6 @@ Evidence for the SCF #45 Tranche 2 completion criteria, produced against the pub
 | SEP-38 info | https://anchor.slimepay.com/sep38/info |
 | SEP-31 info | https://anchor.slimepay.com/sep31/info |
 | Merchant docs | https://slimepay.com/merchant/docs |
-| Testing and quickstart docs | https://slimepay.com/merchant/docs/testing, https://slimepay.com/merchant/docs/quickstart |
-| JavaScript SDK | [`@tineon/t9n` on npm](https://www.npmjs.com/package/@tineon/t9n), source: https://github.com/slimepay/slimepay-core/tree/main/merchant-services/checkout-sdk |
-| Python SDK | https://github.com/slimepay/slimepay-core/tree/main/merchant-services/python-sdk |
 | Tranche 1 evidence | [TRANCHE1_EVIDENCE.md](TRANCHE1_EVIDENCE.md) |
 
 The stellar.toml now also lists `ANCHOR_QUOTE_SERVER` and `DIRECT_PAYMENT_SERVER` at anchor.slimepay.com. Every asset is still marked `status="test"`.
@@ -26,9 +23,9 @@ The stellar.toml now also lists `ANCHOR_QUOTE_SERVER` and `DIRECT_PAYMENT_SERVER
 |---|---|
 | SEP-38 quotes | `/sep38/info` and `/sep38/prices` are live, priced from Slimepay's USDT/NGN rate. Firm quotes are used in the withdrawals below. SDF suite run for SEP-38: to follow. |
 | SEP-24 withdrawal with quote acceptance | Withdrawals 1 and 2 below. Expired-quote case on the live anchor: to follow. |
-| SEP-31 receive | `/sep31/info` is live for USDC and XLM with quotes supported. Partner transaction: see [SEP-31 partner payment](#sep-31-partner-payment). |
+| SEP-31 receive | `/sep31/info` is live for USDC and XLM with quotes supported. Partner payment `fda36c9f…` completed after the review, see [SEP-31 partner payment and webhook delivery](#sep-31-partner-payment-and-webhook-delivery). |
 | Merchant checkout | Built and deployed (Pay with Stellar on payment links). Live merchant checkouts: to follow. |
-| Webhooks | Built and tested, see below. Live delivery record: with the [SEP-31 partner payment](#sep-31-partner-payment). |
+| Webhooks | Built and tested, see below. Three signed events delivered for the SEP-31 payment, see [SEP-31 partner payment and webhook delivery](#sep-31-partner-payment-and-webhook-delivery). |
 | Monitoring and threat model | Built and tested, see below. Dashboard and refund screenshots: to follow. |
 | Tranche 1 still works | SEP-6 and SEP-24 `/info` unchanged ([live-endpoints.txt](evidence/tranche2/live-endpoints.txt)). Withdrawals 1 and 2 use the same SEP-24 flow. |
 
@@ -38,7 +35,7 @@ Captured on 9 December 2026: [live-endpoints.txt](evidence/tranche2/live-endpoin
 
 ## SEP-24 withdrawals with a SEP-38 quote
 
-A new testnet wallet for each run was funded with XLM by Friendbot and with USDC from a Tranche 1 test wallet. It then withdrew through the full flow: SEP-10 login, the identity check (local test fixtures, see [Identity verification](#identity-verification-sep-12)), bank details, a firm quote with a countdown, acceptance, payment with SAP's memo, payout, completion. Withdrawal 2 was done in a browser and is the one in the video. Script: [e2e.js](evidence/tranche2/e2e.js). Log of every step: [e2e-log.jsonl](evidence/tranche2/e2e-log.jsonl).
+A new testnet wallet for each run was funded with XLM by Friendbot and with USDC from a Tranche 1 test wallet. It then withdrew through the full flow: SEP-10 login, the identity check (local test fixtures, see [Identity checks in the demo](#identity-checks-in-the-demo)), bank details, a firm quote with a countdown, acceptance, payment with SAP's memo, payout, completion. Withdrawal 2 was done in a browser and is the one in the video. Script: [e2e.js](evidence/tranche2/e2e.js). Log of every step: [e2e-log.jsonl](evidence/tranche2/e2e-log.jsonl).
 
 | | Withdrawal 1 | Withdrawal 2 (video) |
 |---|---|---|
@@ -56,37 +53,6 @@ A new testnet wallet for each run was funded with XLM by Friendbot and with USDC
 Both payments were checked on Horizon: successful, 5 USDC (issuer `GBBD…FLA5`) to the distribution account `GBHZJYFAUF3QK47NQQAGWAOUOXFMY6DQ2UUX6IJUDPCKDKKMU4FKTWGE`, with the memo SAP gave. In each case the naira paid out is the amount on the accepted quote.
 
 Two other withdrawals started that evening, `722593ec-8527-4962-9bcd-7c6c45f39fc8` and `791bd0ca-08a1-443a-968f-c0f7d8517878`, stopped before payment during recording retakes. No funds were sent for them.
-
-## Identity verification (SEP-12)
-
-Correction: an earlier version of this document said these withdrawals used Dojah's sandbox. They did not. On testnet the Business Server decides with local test fixtures (`kyc.Testnet` in `internal/kyc/dojah.go`) and makes no call to Dojah, as described in [TRANCHE1_EVIDENCE.md](TRANCHE1_EVIDENCE.md). Every ID number is accepted except `00000000001` (rejected) and `00000000002` (manual review). The test ID `22222222222` in the withdrawals is Dojah's published sandbox BVN, but no request was sent to Dojah.
-
-The Dojah client itself (BVN and NIN lookup, name and date of birth match, sanctions and PEP screening) is covered by the unit tests in `internal/kyc`, against a fake Dojah server.
-
-To show the integration against Dojah, testnet can now call Dojah's sandbox instead of the fixtures:
-
-| Variable | Value |
-|---|---|
-| `KYC_VERIFIER` | `dojah` (default on testnet: `testnet`; mainnet must be `dojah`) |
-| `DOJAH_BASE_URL` | defaults to `https://sandbox.dojah.io` on testnet and `https://api.dojah.io` on mainnet |
-| `DOJAH_APP_ID`, `DOJAH_SECRET_KEY` | Dojah sandbox keys |
-| `DOJAH_LOG_EXCHANGES` | `true` logs each Dojah call as a `dojah exchange` line with names, ID numbers and dates masked, and match results kept. Refused on mainnet. |
-
-Sandbox run: to follow, with the masked request and result tied to the SEP-12 customer it was made for.
-
-## SEP-31 partner payment
-
-A sending partner pays a receiver in Nigeria through SEP-31, with its webhook registered first. Script: [sep31-e2e.js](evidence/tranche2/sep31-e2e.js). Steps:
-
-1. `setup`: a new partner wallet, funded with XLM by Friendbot and USDC from a Tranche 1 test wallet.
-2. `webhook`: SEP-10 login as the partner, then `POST /partner/webhook` on the Business Server (`https://stellar-anchor-production.up.railway.app`) with an HTTPS URL. The anchor returns the signing secret once.
-3. `customers`: SEP-12 `PUT /customer` for a `sep31-sender` and a `sep31-receiver` (test identity and bank account).
-4. `send`: a firm SEP-38 quote with `context=sep31`, then `POST /sep31/transactions`.
-5. `pay`: once the transaction is `pending_sender`, pay `amount_in` USDC to `stellar_account_id` with `stellar_memo`.
-6. `wait`: poll until `completed`, and save the SAP record.
-7. `deliveries`: the events the partner endpoint received, each signature checked with the secret, and the anchor's own record of every attempt from `GET /admin/webhooks/transactions/{id}/deliveries`.
-
-Run, transaction, payment, and webhook delivery record: to follow.
 
 ## Tests
 
@@ -119,3 +85,80 @@ In this repository, each part is behind its own flag, so with the flags off the 
 | `35306ec`, `c854710`, `19cb7d6`, `e0eccea` | Flags, client updates, typed KYC fields, wiring. |
 
 In slimepay-core: `e216226` adds Stellar checkout, the USDT/NGN rate endpoint the anchor prices from, and the admin endpoints. `6b36fbd` adds Pay with Stellar (Freighter and Lobstr) to payment links. `f4fc249` adds merchant verification.
+
+## Review follow-up (22 December 2026)
+
+What changed after the Tranche 2 review, and the evidence for each point.
+
+### Identity checks in the demo
+
+The demo used local test fixtures. On testnet the Business Server decides with `kyc.Testnet` in `internal/kyc/dojah.go` and makes no call to Dojah, as described in [TRANCHE1_EVIDENCE.md](TRANCHE1_EVIDENCE.md). Every ID number is accepted except `00000000001` (rejected) and `00000000002` (manual review). The "Dojah sandbox" label in the first version of this document referred to the test ID used, `22222222222`, which is Dojah's published sandbox BVN. No request was sent to Dojah.
+
+The Dojah client itself (BVN and NIN lookup, name and date of birth match, sanctions and PEP screening) is covered by the unit tests in `internal/kyc`, against a fake Dojah server.
+
+### Dojah sandbox run through SEP-12
+
+Testnet can now call Dojah's sandbox instead of the fixtures:
+
+| Variable | Value |
+|---|---|
+| `KYC_VERIFIER` | `dojah` (default on testnet: `testnet`; mainnet must be `dojah`) |
+| `DOJAH_BASE_URL` | defaults to `https://sandbox.dojah.io` on testnet and `https://api.dojah.io` on mainnet |
+| `DOJAH_APP_ID`, `DOJAH_SECRET_KEY` | Dojah sandbox keys |
+| `DOJAH_LOG_EXCHANGES` | `true` logs each Dojah call as a `dojah exchange` line with names, ID numbers and dates masked, and match results kept. Refused on mainnet. |
+
+Sandbox run on 22 December 2026 (UTC), with `KYC_VERIFIER=dojah` on the testnet Business Server. Three SEP-31 receivers registered through SEP-12 between 23:13 and 23:15 UTC (`6a1c6a79-ee9d-4a17-824d-85c71a5ac14b`, `6e3e4a4a-bba0-4d9a-947b-c210bcc59c06`, `6d225ae5-cf2d-4442-bb8f-1d055c9e19ad`, see [sep31-log.jsonl](evidence/tranche2/sep31-log.jsonl)) were each checked against Dojah's sandbox with test BVN `22222222222`. Masked requests and results from the Business Server log, three pairs of calls that match the three registrations by time (the log lines do not carry the customer id): [dojah-sandbox-exchanges.log](evidence/tranche2/dojah-sandbox-exchanges.log).
+
+| Call | Result |
+|---|---|
+| `GET /api/v1/kyc/bvn` | 200. First name, last name and date of birth all match (`status: true`, name confidence 100). |
+| `POST /api/v2/aml/screening` (PEP and sanctions) | 200. `match_status: Unknown`, one possible result, `risk_level: Unknown`. |
+
+Since the screening did not return "No Match", each receiver went to manual review (`PROCESSING`, "screening result needs manual review"). Testnet was then switched back to the fixtures for the SEP-31 payment.
+
+### SEP-31 partner payment and webhook delivery
+
+A sending partner pays a receiver in Nigeria through SEP-31, with its webhook registered first. The partner here is the script below, acting as a sending anchor from a new testnet account. Script: [sep31-e2e.js](evidence/tranche2/sep31-e2e.js). Steps:
+
+1. `setup`: a new partner wallet, funded with XLM by Friendbot and USDC from a Tranche 1 test wallet.
+2. `webhook`: SEP-10 login as the partner, then `POST /partner/webhook` on the Business Server (`https://stellar-anchor-production.up.railway.app`) with an HTTPS URL. The anchor returns the signing secret once.
+3. `customers`: SEP-12 `PUT /customer` for a `sep31-sender` and a `sep31-receiver` (test identity and bank account).
+4. `send`: a firm SEP-38 quote with `context=sep31`, then `POST /sep31/transactions`.
+5. `pay`: once the transaction is `pending_sender`, pay `amount_in` USDC to `stellar_account_id` with `stellar_memo`.
+6. `wait`: poll until `completed`, and save the SAP record.
+7. `deliveries`: the events the partner endpoint received, each signature checked with the secret. With `ADMIN_API_SECRET` set, it also adds the anchor's own record of every attempt from `GET /admin/webhooks/transactions/{id}/deliveries`.
+
+Run on 22 December 2026 (UTC). Log of every step: [sep31-log.jsonl](evidence/tranche2/sep31-log.jsonl). The log also holds the earlier attempts. They include the registrations in [Dojah sandbox run through SEP-12](#dojah-sandbox-run-through-sep-12), and two problems that were fixed before the completed run: SAP's ownership check refused new SEP-31 customers (fixed in `1183d2c`), and SAP still requires the deprecated `fields` object on `POST /sep31/transactions`.
+
+| | SEP-31 payment |
+|---|---|
+| Partner account | `GAHLL5WT4XDIBDAKUWKV42EGJIXHKD6V7UVGG3O7DENZW4FG5GCZC6PF` |
+| Partner id (webhook) | `7cb472aa-4c49-45d0-9ce7-6b89a5e27c8e` |
+| Sender, receiver (SEP-12) | `d15c66b9-fdeb-44a7-a592-458f8e5221c1`, `37f459ce-360d-48e0-8f35-90a09c952e9b` (receiver `ACCEPTED`) |
+| Quote (SEP-38, `context=sep31`) | `7f6b6fe9-111c-433e-933d-240af48d869d`: 5 USDC for NGN 6,982.15 |
+| SAP transaction | `fda36c9f-5ba9-4b38-862e-87563df0f2e6` |
+| Memo (id) | `8226607166067666427` |
+| Stellar payment | [57ec445b…0ed9](https://stellar.expert/explorer/testnet/tx/57ec445b6bd303e1480565af7ce6aa0196bddded77cbce945216c77ff43a0ed9), 5 USDC to the distribution account |
+| Payout reference | `anchor-fda36c9f-5ba9-4b38-862e-87563df0f2e6` |
+| Final status | `completed` at 23:27:07 UTC, 17 seconds after the transaction started |
+| SAP record | [sep31-transaction-fda36c9f…json](evidence/tranche2/sep31-transaction-fda36c9f-5ba9-4b38-862e-87563df0f2e6.json) |
+
+Webhook delivery record. Each event was delivered on the first attempt. The anchor's record comes from `GET /admin/webhooks/transactions/{id}/deliveries`, and each signature was checked by the partner with its secret:
+
+| Event | Event id | Queued (UTC) | Delivered (UTC) | Attempts | Response | Signature |
+|---|---|---|---|---|---|---|
+| `transaction.pending_receiver` | `evt_cc78ede054bb59a32091b323` | 23:27:01 | 23:27:20 | 1 | 200 | valid |
+| `transaction.payout_sent` | `evt_4a59e0623ec05b46833d8d89` | 23:27:07 | 23:27:21 | 1 | 200 | valid |
+| `transaction.completed` | `evt_035ee4deef4dd78262b4ce66` | 23:27:08 | 23:27:21 | 1 | 200 | valid |
+
+The anchor's record and the events as the partner received them, with their bodies: [sep31-webhook-deliveries-fda36c9f…json](evidence/tranche2/sep31-webhook-deliveries-fda36c9f-5ba9-4b38-862e-87563df0f2e6.json).
+
+### SDKs and API docs
+
+- JavaScript SDK: [`@tineon/t9n` on npm](https://www.npmjs.com/package/@tineon/t9n), source in [merchant-services/checkout-sdk](https://github.com/slimepay/slimepay-core/tree/main/merchant-services/checkout-sdk).
+- Python SDK: [merchant-services/python-sdk](https://github.com/slimepay/slimepay-core/tree/main/merchant-services/python-sdk). Server-side checkout sessions, verification and webhook signature checks. Its tests include the published signature test vector.
+- API docs: https://slimepay.com/merchant/docs, with [Testing](https://slimepay.com/merchant/docs/testing) and [Quickstart](https://slimepay.com/merchant/docs/quickstart). Slimepay has no separate sandbox mode yet: keys are live keys, and a checkout session costs nothing until crypto is sent, as the testing page explains.
+
+### Merchant checkout
+
+The public testnet checkout link paid with Freighter and Lobstr, the matching dashboard payment and the merchant count: to follow.

@@ -1,0 +1,213 @@
+{
+  "transaction_id": "fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+  "partner_id": "7cb472aa-4c49-45d0-9ce7-6b89a5e27c8e",
+  "received": [
+    {
+      "received_at": "2026-12-22 23:27:21",
+      "event_id": "evt_cc78ede054bb59a32091b323",
+      "type": "transaction.pending_receiver",
+      "status": "pending_receiver",
+      "signature_valid": true,
+      "body": {
+        "id": "evt_cc78ede054bb59a32091b323",
+        "type": "transaction.pending_receiver",
+        "createdAt": "2026-12-22T23:27:00Z",
+        "data": {
+          "transaction_id": "fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+          "status": "pending_receiver",
+          "amount_in": {
+            "amount": "5.0000000",
+            "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          },
+          "amount_out": {
+            "amount": "6982.15",
+            "asset": "iso4217:NGN"
+          },
+          "fee": {
+            "amount": "0.0000000",
+            "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          },
+          "message": "Received an incoming payment"
+        }
+      }
+    },
+    {
+      "received_at": "2026-12-22 23:27:21",
+      "event_id": "evt_4a59e0623ec05b46833d8d89",
+      "type": "transaction.payout_sent",
+      "status": "pending_external",
+      "signature_valid": true,
+      "body": {
+        "id": "evt_4a59e0623ec05b46833d8d89",
+        "type": "transaction.payout_sent",
+        "createdAt": "2026-12-22T23:27:06Z",
+        "data": {
+          "transaction_id": "fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+          "status": "pending_external",
+          "amount_in": {
+            "amount": "5.0000000",
+            "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          },
+          "amount_out": {
+            "amount": "6982.15",
+            "asset": "iso4217:NGN"
+          },
+          "fee": {
+            "amount": "0.0000000",
+            "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          },
+          "payout_reference": "anchor-fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+          "message": "naira payout in progress"
+        }
+      }
+    },
+    {
+      "received_at": "2026-12-22 23:27:21",
+      "event_id": "evt_035ee4deef4dd78262b4ce66",
+      "type": "transaction.completed",
+      "status": "completed",
+      "signature_valid": true,
+      "body": {
+        "id": "evt_035ee4deef4dd78262b4ce66",
+        "type": "transaction.completed",
+        "createdAt": "2026-12-22T23:27:07Z",
+        "data": {
+          "transaction_id": "fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+          "status": "completed",
+          "amount_in": {
+            "amount": "5.0000000",
+            "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          },
+          "amount_out": {
+            "amount": "6982.15",
+            "asset": "iso4217:NGN"
+          },
+          "fee": {
+            "amount": "0.0000000",
+            "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+          },
+          "payout_reference": "anchor-fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+          "message": "naira sent to the receiver's bank account"
+        }
+      }
+    }
+  ],
+  "anchor_record": {
+    "deliveries": [
+      {
+        "event_id": "evt_cc78ede054bb59a32091b323",
+        "partner_id": "7cb472aa-4c49-45d0-9ce7-6b89a5e27c8e",
+        "url": "https://webhook.site/58be9f17-b035-445d-93eb-62ac651f9e79",
+        "status": "delivered",
+        "attempts": 1,
+        "last_status": 200,
+        "created_at": "2026-12-22T23:27:01.344Z",
+        "body": {
+          "id": "evt_cc78ede054bb59a32091b323",
+          "type": "transaction.pending_receiver",
+          "createdAt": "2026-12-22T23:27:00Z",
+          "data": {
+            "transaction_id": "fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+            "status": "pending_receiver",
+            "amount_in": {
+              "amount": "5.0000000",
+              "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+            },
+            "amount_out": {
+              "amount": "6982.15",
+              "asset": "iso4217:NGN"
+            },
+            "fee": {
+              "amount": "0.0000000",
+              "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+            },
+            "message": "Received an incoming payment"
+          }
+        },
+        "history": [
+          {
+            "at": "2026-12-22T23:27:20.964Z",
+            "status_code": 200
+          }
+        ]
+      },
+      {
+        "event_id": "evt_4a59e0623ec05b46833d8d89",
+        "partner_id": "7cb472aa-4c49-45d0-9ce7-6b89a5e27c8e",
+        "url": "https://webhook.site/58be9f17-b035-445d-93eb-62ac651f9e79",
+        "status": "delivered",
+        "attempts": 1,
+        "last_status": 200,
+        "created_at": "2026-12-22T23:27:07.522Z",
+        "body": {
+          "id": "evt_4a59e0623ec05b46833d8d89",
+          "type": "transaction.payout_sent",
+          "createdAt": "2026-12-22T23:27:06Z",
+          "data": {
+            "transaction_id": "fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+            "status": "pending_external",
+            "amount_in": {
+              "amount": "5.0000000",
+              "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+            },
+            "amount_out": {
+              "amount": "6982.15",
+              "asset": "iso4217:NGN"
+            },
+            "fee": {
+              "amount": "0.0000000",
+              "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+            },
+            "payout_reference": "anchor-fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+            "message": "naira payout in progress"
+          }
+        },
+        "history": [
+          {
+            "at": "2026-12-22T23:27:21.499Z",
+            "status_code": 200
+          }
+        ]
+      },
+      {
+        "event_id": "evt_035ee4deef4dd78262b4ce66",
+        "partner_id": "7cb472aa-4c49-45d0-9ce7-6b89a5e27c8e",
+        "url": "https://webhook.site/58be9f17-b035-445d-93eb-62ac651f9e79",
+        "status": "delivered",
+        "attempts": 1,
+        "last_status": 200,
+        "created_at": "2026-12-22T23:27:08.811Z",
+        "body": {
+          "id": "evt_035ee4deef4dd78262b4ce66",
+          "type": "transaction.completed",
+          "createdAt": "2026-12-22T23:27:07Z",
+          "data": {
+            "transaction_id": "fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+            "status": "completed",
+            "amount_in": {
+              "amount": "5.0000000",
+              "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+            },
+            "amount_out": {
+              "amount": "6982.15",
+              "asset": "iso4217:NGN"
+            },
+            "fee": {
+              "amount": "0.0000000",
+              "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+            },
+            "payout_reference": "anchor-fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+            "message": "naira sent to the receiver's bank account"
+          }
+        },
+        "history": [
+          {
+            "at": "2026-12-22T23:27:21.978Z",
+            "status_code": 200
+          }
+        ]
+      }
+    ],
+    "transaction_id": "fda36c9f-5ba9-4b38-862e-87563df0f2e6"
+  }
+}

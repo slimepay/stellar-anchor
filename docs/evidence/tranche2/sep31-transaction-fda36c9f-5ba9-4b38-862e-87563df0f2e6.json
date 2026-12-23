@@ -1,0 +1,21 @@
+{
+  "id": "fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+  "status": "completed",
+  "amount_in": "5.0000000",
+  "amount_in_asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+  "amount_out": "6982.15",
+  "amount_out_asset": "iso4217:NGN",
+  "fee_details": {
+    "total": "0.0000000",
+    "asset": "stellar:USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+  },
+  "quote_id": "7f6b6fe9-111c-433e-933d-240af48d869d",
+  "stellar_account_id": "GBHZJYFAUF3QK47NQQAGWAOUOXFMY6DQ2UUX6IJUDPCKDKKMU4FKTWGE",
+  "stellar_memo": "8226607166067666427",
+  "stellar_memo_type": "id",
+  "started_at": "2026-12-22T23:26:50.631105Z",
+  "completed_at": "2026-12-22T23:27:07.683816Z",
+  "stellar_transaction_id": "57ec445b6bd303e1480565af7ce6aa0196bddded77cbce945216c77ff43a0ed9",
+  "external_transaction_id": "anchor-fda36c9f-5ba9-4b38-862e-87563df0f2e6",
+  "required_info_message": "naira sent to the receiver's bank account"
+}

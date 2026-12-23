@@ -152,6 +152,7 @@ async function send(amount) {
   const r = await http("POST", `${ANCHOR}/sep31/transactions`, {
     amount, asset_code: "USDC", asset_issuer: USDC.getIssuer(), destination_asset: "iso4217:NGN",
     quote_id: q.json.id, sender_id: state.senderId, receiver_id: state.receiverId, funding_method: "bank_account",
+    fields: { transaction: { purpose: "family support" } },
   }, token);
   log("sep31.transaction_created", { status: r.status, response: r.json });
   if (!r.json.id) throw new Error(`no transaction: ${JSON.stringify(r.json)}`);
