@@ -24,7 +24,7 @@ The stellar.toml now also lists `ANCHOR_QUOTE_SERVER` and `DIRECT_PAYMENT_SERVER
 | SEP-38 quotes | `/sep38/info` and `/sep38/prices` are live, priced from Slimepay's USDT/NGN rate. Firm quotes are used in the withdrawals below. SDF suite run for SEP-38: to follow. |
 | SEP-24 withdrawal with quote acceptance | Withdrawals 1 and 2 below. Expired-quote case on the live anchor: to follow. |
 | SEP-31 receive | `/sep31/info` is live for USDC and XLM with quotes supported. Partner payment `fda36c9f…` completed after the review, see [SEP-31 partner payment and webhook delivery](#sep-31-partner-payment-and-webhook-delivery). |
-| Merchant checkout | Built and deployed (Pay with Stellar on payment links). Live merchant checkouts: to follow. |
+| Merchant checkout | Public testnet link https://slimepay.com/pay/pl_57e2fea5f8d64750. Two settled payments on 23 December 2026, one through the anchor (SEP-24 `5121a816…`) and one to a deposit address, see [Merchant checkout](#merchant-checkout). |
 | Webhooks | Built and tested, see below. Three signed events delivered for the SEP-31 payment, see [SEP-31 partner payment and webhook delivery](#sep-31-partner-payment-and-webhook-delivery). |
 | Monitoring and threat model | Built and tested, see below. Dashboard and refund screenshots: to follow. |
 | Tranche 1 still works | SEP-6 and SEP-24 `/info` unchanged ([live-endpoints.txt](evidence/tranche2/live-endpoints.txt)). Withdrawals 1 and 2 use the same SEP-24 flow. |
@@ -161,4 +161,28 @@ The anchor's record and the events as the partner received them, with their bodi
 
 ### Merchant checkout
 
-The public testnet checkout link paid with Freighter and Lobstr, the matching dashboard payment and the merchant count: to follow.
+Public testnet checkout link, open to anyone: **https://slimepay.com/pay/pl_57e2fea5f8d64750** (NGN 2,000, paid in XLM, merchant `slimepayfinancelimited`). Pick XLM, then either:
+
+- **Pay with Stellar**: connect Freighter or LOBSTR (Stellar Wallets Kit), confirm the anchor's firm quote, sign one payment to the distribution account. This is the anchor path: SEP-10, SEP-24 with a SEP-38 quote, payout to the merchant's bank.
+- **Send to an address**: copy a deposit address into any testnet wallet, then press "I've sent the payment". While the anchor is on testnet, core watches these addresses on testnet and settles them as test payments with no sweep and no naira payout. The page shows a Testnet badge.
+
+Screenshots of the live link on 24 December 2026: [checkout](evidence/tranche2/checkout) (desktop and mobile, `01` to `07`).
+
+Two payments made against the live link on 23 December 2026 (UTC), each from a new testnet wallet funded by Friendbot. They were made by scripts that call the same endpoints as the page and the SEP-24 popup, not by clicking through a wallet extension: [pay-with-stellar-e2e.js](evidence/tranche2/checkout/pay-with-stellar-e2e.js), [address-e2e.js](evidence/tranche2/checkout/address-e2e.js).
+
+| | Pay with Stellar | Send to an address |
+|---|---|---|
+| Checkout session | `cs_4b1d26b339c442f496d121660b2bd150` | `cs_9d8890a8124d475bbbc4c35683b6327f` |
+| Shopper wallet | `GDIOEGAZCZ33CUCRDVVF5GGU6Q3DCAP7KCRBK2NQK4DMYIF46W7WJ437` | `GDYWOVNUF75I7WMWLMFFX3VKEE7XM5HYWTLN6ST5MR72LE7CFJXPNHYA` |
+| SAP transaction (SEP-24) | `5121a816-10c2-43f2-b279-903aa1466849` | none, custodial deposit address |
+| Quote (SEP-38) | `68ce541f-9268-4ca4-8367-511ca1ade1b1`: 8 XLM for NGN 2,000.00 | 12.45 XLM at core's XLM/NGN rate |
+| Paid to | distribution account `GBHZ…TWGE`, memo `1778246686539504731` | deposit address `GBR6GXLFYPFQWGIOC6P56GD3R4Z56BKAIALPII66GVBABFEQJAO2LXKX` |
+| Stellar payment | [3448fa28…d00b](https://stellar.expert/explorer/testnet/tx/3448fa28d4195dd87fb5acf21d1caddb960b4efc400cc76fe56a35d64243d00b) at 22:55:45 UTC | [73c1650f…d3e8](https://stellar.expert/explorer/testnet/tx/73c1650f752a8c322c3c0fd7a146fc61fdb4f1707f1942230c60bdf70d51d3e8) at 23:36:05 UTC |
+| Result | SEP-24 `completed`, session `settled` at 22:56:00 UTC, payout reference `anchor-5121a816-10c2-43f2-b279-903aa1466849` | session `settled` at 23:36:08 UTC, marked as a test payment |
+| Log | [pay-with-stellar-log.txt](evidence/tranche2/checkout/pay-with-stellar-log.txt) | [address-log.txt](evidence/tranche2/checkout/address-log.txt) |
+
+In the merchant dashboard, testnet payments carry a Testnet tag under Settlements, and the details view links the Stellar transaction to the testnet explorer.
+
+How merchants qualify. A merchant can take Pay with Stellar payments once it has passed Slimepay's tier 1 KYC (Dojah, in core) and has a default NGN bank account. Core registers the merchant as the anchor's payee and states that tier 1 was passed. The anchor accepts that statement on the merchant payee route, which only core can call, instead of running its own identity check again. Every other anchor customer still goes through Dojah.
+
+Still to add: a payment made by clicking through Freighter, the dashboard screenshot and the redacted merchant count.

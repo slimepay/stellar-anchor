@@ -1,0 +1,13 @@
+2026-12-23T22:55:16.117Z config {"anchor":"https://anchor.slimepay.com","network":"testnet"}
+2026-12-23T22:55:20.593Z wallet GDIOEGAZCZ33CUCRDVVF5GGU6Q3DCAP7KCRBK2NQK4DMYIF46W7WJ437
+2026-12-23T22:55:23.182Z sep10 signed in
+2026-12-23T22:55:25.328Z session {"sessionId":"cs_4b1d26b339c442f496d121660b2bd150","amountFiat":"2000","currencies":["XLM"]}
+2026-12-23T22:55:29.939Z order {"asset":"XLM","amountNgn":"2000.00","merchant":"slimepayfinancelimited"}
+2026-12-23T22:55:31.123Z sep24 {"id":"5121a816-10c2-43f2-b279-903aa1466849"}
+2026-12-23T22:55:33.629Z quote {"quoteId":"68ce541f-9268-4ca4-8367-511ca1ade1b1","page":"(quote page HTML, omitted)"}
+2026-12-23T22:55:36.967Z accept 200 (quote page HTML, omitted)
+2026-12-23T22:55:37.946Z ready {"amount_in":"8.0000000","amount_out":"2000.00","to":"GBHZJYFAUF3QK47NQQAGWAOUOXFMY6DQ2UUX6IJUDPCKDKKMU4FKTWGE","memo":"1778246686539504731"}
+2026-12-23T22:55:45.208Z paid {"hash":"3448fa28d4195dd87fb5acf21d1caddb960b4efc400cc76fe56a35d64243d00b"}
+2026-12-23T22:55:49.810Z wait {"sep24":"pending_anchor","core":{"amountIn":"8.0000000","payoutReference":"","state":"pending_anchor","stellarTxHash":"3448fa28d4195dd87fb5acf21d1caddb960b4efc400cc76fe56a35d64243d00b","transactionId":"5121a816-10c2-43f2-b279-903aa1466849"}}
+2026-12-23T22:56:00.208Z wait {"sep24":"completed","core":"settled"}
+2026-12-23T22:56:04.159Z final {"sep24":"completed","stellar_tx":"3448fa28d4195dd87fb5acf21d1caddb960b4efc400cc76fe56a35d64243d00b","session":"settled","sync":{"amountIn":"8.0000000","payoutReference":"anchor-5121a816-10c2-43f2-b279-903aa1466849","sessionStatus":"settled","state":"completed","stellarTxHash":"3448fa28d4195dd87fb5acf21d1caddb960b4efc400cc76fe56a35d64243d00b","transactionId":"5121a816-10c2-43f2-b279-903aa1466849"}}

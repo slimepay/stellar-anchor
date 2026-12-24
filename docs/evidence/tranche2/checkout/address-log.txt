@@ -1,0 +1,5 @@
+2026-12-23T23:35:50.081Z wallet GDYWOVNUF75I7WMWLMFFX3VKEE7XM5HYWTLN6ST5MR72LE7CFJXPNHYA
+2026-12-23T23:35:57.745Z selected {"currency":"XLM","depositAddress":"GBR6GXLFYPFQWGIOC6P56GD3R4Z56BKAIALPII66GVBABFEQJAO2LXKX","expectedAmountCrypto":"12.45","expiresAt":"2026-12-23T23:50:51.768Z","network":"stellar","sessionId":"cs_9d8890a8124d475bbbc4c35683b6327f","status":"awaiting_payment","testMode":true}
+2026-12-23T23:36:05.136Z paid {"hash":"73c1650f752a8c322c3c0fd7a146fc61fdb4f1707f1942230c60bdf70d51d3e8","op":"createAccount","amount":"12.45"}
+2026-12-23T23:36:09.140Z confirm {"status":"settled"}
+2026-12-23T23:36:12.491Z final {"createdAt":"2026-12-23T23:35:51.768Z","depositAddress":"GBR6GXLFYPFQWGIOC6P56GD3R4Z56BKAIALPII66GVBABFEQJAO2LXKX","expectedAmountCrypto":"0","expiresAt":"2026-12-23T23:50:51.768Z","selectedCurrency":"XLM","selectedNetwork":"stellar","sessionId":"cs_9d8890a8124d475bbbc4c35683b6327f","status":"settled","updatedAt":"2026-12-23T23:36:07.998Z"}
