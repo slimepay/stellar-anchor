@@ -24,7 +24,7 @@ The stellar.toml now also lists `ANCHOR_QUOTE_SERVER` and `DIRECT_PAYMENT_SERVER
 | SEP-38 quotes | `/sep38/info` and `/sep38/prices` are live, priced from Slimepay's USDT/NGN rate. Firm quotes are used in the withdrawals below. SDF suite run for SEP-38: to follow. |
 | SEP-24 withdrawal with quote acceptance | Withdrawals 1 and 2 below. Expired-quote case on the live anchor: to follow. |
 | SEP-31 receive | `/sep31/info` is live for USDC and XLM with quotes supported. Partner payment `fda36c9f…` completed after the review, see [SEP-31 partner payment and webhook delivery](#sep-31-partner-payment-and-webhook-delivery). |
-| Merchant checkout | Public testnet link https://slimepay.com/pay/pl_57e2fea5f8d64750. Two settled payments on 23 December 2026, one through the anchor (SEP-24 `5121a816…`) and one to a deposit address, see [Merchant checkout](#merchant-checkout). |
+| Merchant checkout | Public testnet link https://slimepay.com/pay/pl_57e2fea5f8d64750. Three settled payments: one through the anchor (SEP-24 `5121a816…`), one scripted and one from a Varial wallet to a deposit address. 20 active merchants. See [Merchant checkout](#merchant-checkout). |
 | Webhooks | Built and tested, see below. Three signed events delivered for the SEP-31 payment, see [SEP-31 partner payment and webhook delivery](#sep-31-partner-payment-and-webhook-delivery). |
 | Monitoring and threat model | Built and tested, see below. Dashboard and refund screenshots: to follow. |
 | Tranche 1 still works | SEP-6 and SEP-24 `/info` unchanged ([live-endpoints.txt](evidence/tranche2/live-endpoints.txt)). Withdrawals 1 and 2 use the same SEP-24 flow. |
@@ -183,6 +183,16 @@ Two payments made against the live link on 23 December 2026 (UTC), each from a n
 
 In the merchant dashboard, testnet payments carry a Testnet tag under Settlements, and the details view links the Stellar transaction to the testnet explorer.
 
-How merchants qualify. A merchant can take Pay with Stellar payments once it has passed Slimepay's tier 1 KYC (Dojah, in core) and has a default NGN bank account. Core registers the merchant as the anchor's payee and states that tier 1 was passed. The anchor accepts that statement on the merchant payee route, which only core can call, instead of running its own identity check again. Every other anchor customer still goes through Dojah.
+A third payment was made by hand on 24 December 2026 from a Varial wallet on testnet, funded by Friendbot. The wallet sent 12.5 XLM to the deposit address on the link, the pay page showed "Payment received", and the merchant dashboard showed the session as Settled with the Testnet tag. Video of the whole run: https://drive.google.com/file/d/1MYIR6uhhhzeQzZBQnINeYbR_BIskdIGR/view?usp=sharing
 
-Still to add: a payment made by clicking through Freighter, the dashboard screenshot and the redacted merchant count.
+| | Varial wallet payment |
+|---|---|
+| Checkout session | `cs_9a7fabc8dd084766a85a871700585e02` |
+| Shopper wallet | `GB23XANNGJEPSQSPH3EBMEAICLFXKGXYQWNMHNZGXJUGZKBM5NM3RQ6L` |
+| Paid to | deposit address `GBR6GXLFYPFQWGIOC6P56GD3R4Z56BKAIALPII66GVBABFEQJAO2LXKX` |
+| Stellar payment | [6e921fbe…318b](https://stellar.expert/explorer/testnet/tx/6e921fbe2a98cbb912ae86113bb027bcbef426934ff0965667afcc78d555318b), 12.5 XLM at 00:50:18 UTC |
+| Result | session `settled` at 00:50:35 UTC, NGN 2,000.00, marked as a test payment |
+
+Merchant count. The admin merchant list on 24 December 2026 shows 20 active merchants across two screenshots: [08-admin-merchants-redacted-1.png](evidence/tranche2/checkout/08-admin-merchants-redacted-1.png) (15 merchants, created April to December 2026) and [09-admin-merchants-redacted-2.png](evidence/tranche2/checkout/09-admin-merchants-redacted-2.png) (5 merchants, created March 2026).
+
+How merchants qualify. A merchant can take Pay with Stellar payments once it has passed Slimepay's tier 1 KYC (Dojah, in core) and has a default NGN bank account. Core registers the merchant as the anchor's payee and states that tier 1 was passed. The anchor accepts that statement on the merchant payee route, which only core can call, instead of running its own identity check again. Every other anchor customer still goes through Dojah.
