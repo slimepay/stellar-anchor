@@ -24,7 +24,7 @@ The stellar.toml now also lists `ANCHOR_QUOTE_SERVER` and `DIRECT_PAYMENT_SERVER
 | SEP-38 quotes | `/sep38/info` and `/sep38/prices` are live, priced from Slimepay's USDT/NGN rate. Firm quotes are used in the withdrawals below. SDF suite run for SEP-38: to follow. |
 | SEP-24 withdrawal with quote acceptance | Withdrawals 1 and 2 below. Expired-quote case on the live anchor: to follow. |
 | SEP-31 receive | `/sep31/info` is live for USDC and XLM with quotes supported. Partner payment `fda36c9f…` completed after the review, see [SEP-31 partner payment and webhook delivery](#sep-31-partner-payment-and-webhook-delivery). |
-| Merchant checkout | Public testnet link https://slimepay.com/pay/pl_57e2fea5f8d64750. Three settled payments: one through the anchor (SEP-24 `5121a816…`), one scripted and one from a Varial wallet to a deposit address. 20 active merchants. See [Merchant checkout](#merchant-checkout). |
+| Merchant checkout | Public testnet link https://slimepay.com/pay/pl_57e2fea5f8d64750. Three settled payments: one through the anchor (SEP-24 `5121a816…`), one scripted and one paid by hand from Freighter (now Varial) to a deposit address. 20 active merchants. See [Merchant checkout](#merchant-checkout). |
 | Webhooks | Built and tested, see below. Three signed events delivered for the SEP-31 payment, see [SEP-31 partner payment and webhook delivery](#sep-31-partner-payment-and-webhook-delivery). |
 | Monitoring and threat model | Built and tested, see below. Dashboard and refund screenshots: to follow. |
 | Tranche 1 still works | SEP-6 and SEP-24 `/info` unchanged ([live-endpoints.txt](evidence/tranche2/live-endpoints.txt)). Withdrawals 1 and 2 use the same SEP-24 flow. |
@@ -155,7 +155,7 @@ The anchor's record and the events as the partner received them, with their bodi
 
 ### SDKs and API docs
 
-- JavaScript SDK: [`@tineon/t9n` on npm](https://www.npmjs.com/package/@tineon/t9n) (0.2.3, with XLM). Install with `npm install @tineon/t9n`.
+- JavaScript SDK: [`@tineon/t9n` on npm](https://www.npmjs.com/package/@tineon/t9n) (0.2.3, with XLM). Install with `npm install @tineon/t9n`. T9N (Tineon) is the name of Slimepay's checkout product, and the package is published by Slimepay's npm account.
 - Python SDK: https://github.com/slimepay/t9n-python, installed with `pip install "git+https://github.com/slimepay/t9n-python@v0.1.0"`. Server-side checkout sessions, verification and webhook signature checks. Its tests include the published signature test vector.
 - API docs: https://slimepay.com/merchant/docs, with [Testing](https://slimepay.com/merchant/docs/testing) and [Quickstart](https://slimepay.com/merchant/docs/quickstart). Slimepay has no separate sandbox mode yet: keys are live keys, and a checkout session costs nothing until crypto is sent, as the testing page explains.
 
@@ -183,9 +183,9 @@ Two payments made against the live link on 23 December 2026 (UTC), each from a n
 
 In the merchant dashboard, testnet payments carry a Testnet tag under Settlements, and the details view links the Stellar transaction to the testnet explorer.
 
-A third payment was made by hand on 24 December 2026 from a Varial wallet on testnet, funded by Friendbot. The wallet sent 12.5 XLM to the deposit address on the link, the pay page showed "Payment received", and the merchant dashboard showed the session as Settled with the Testnet tag. Video of the whole run: https://drive.google.com/file/d/1MYIR6uhhhzeQzZBQnINeYbR_BIskdIGR/view?usp=sharing
+A third payment was made by hand on 24 December 2026 from Freighter (now Varial) on testnet, funded by Friendbot. The wallet sent 12.5 XLM to the deposit address on the link, the pay page showed "Payment received", and the merchant dashboard showed the session as Settled with the Testnet tag. Video of the whole run: https://drive.google.com/file/d/1MYIR6uhhhzeQzZBQnINeYbR_BIskdIGR/view?usp=sharing
 
-| | Varial wallet payment |
+| | Freighter (Varial) payment |
 |---|---|
 | Checkout session | `cs_9a7fabc8dd084766a85a871700585e02` |
 | Shopper wallet | `GB23XANNGJEPSQSPH3EBMEAICLFXKGXYQWNMHNZGXJUGZKBM5NM3RQ6L` |
