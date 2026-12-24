@@ -155,8 +155,8 @@ The anchor's record and the events as the partner received them, with their bodi
 
 ### SDKs and API docs
 
-- JavaScript SDK: [`@tineon/t9n` on npm](https://www.npmjs.com/package/@tineon/t9n), source in [merchant-services/checkout-sdk](https://github.com/slimepay/slimepay-core/tree/main/merchant-services/checkout-sdk).
-- Python SDK: [merchant-services/python-sdk](https://github.com/slimepay/slimepay-core/tree/main/merchant-services/python-sdk). Server-side checkout sessions, verification and webhook signature checks. Its tests include the published signature test vector.
+- JavaScript SDK: [`@tineon/t9n` on npm](https://www.npmjs.com/package/@tineon/t9n) (0.2.3, with XLM). Install with `npm install @tineon/t9n`.
+- Python SDK: https://github.com/Slimepay-finance/t9n-python, installed with `pip install "git+https://github.com/Slimepay-finance/t9n-python@v0.1.0"`. Server-side checkout sessions, verification and webhook signature checks. Its tests include the published signature test vector.
 - API docs: https://slimepay.com/merchant/docs, with [Testing](https://slimepay.com/merchant/docs/testing) and [Quickstart](https://slimepay.com/merchant/docs/quickstart). Slimepay has no separate sandbox mode yet: keys are live keys, and a checkout session costs nothing until crypto is sent, as the testing page explains.
 
 ### Merchant checkout
